@@ -34,8 +34,24 @@ public class MatchTurnManager : MonoBehaviour
         foreach (var s in slots) s.Clear();
         hand.Clear();
 
-        for (int i = 0; i < HandSize && deck.Count > 0; i++)
-            hand.Add(deck[UnityEngine.Random.Range(0, deck.Count)]);
+        if (deck.Count == 0) return;
+
+        // Torbalı dağıtım: desteyi karıp tur tur çek; her el tam HandSize kart, her kart ayrı kopya.
+        var bag = new List<CardData>();
+        while (bag.Count < HandSize)
+        {
+            var round = new List<CardData>(deck);
+            for (int i = round.Count - 1; i > 0; i--)
+            {
+                int j = UnityEngine.Random.Range(0, i + 1);
+                (round[i], round[j]) = (round[j], round[i]);
+            }
+            bag.AddRange(round);
+        }
+        for (int i = 0; i < HandSize; i++)
+            hand.Add(Instantiate(bag[i]));
+
+        Debug.Log($"[El] {hand.Count} kart dağıtıldı: {string.Join(", ", hand.ConvertAll(c => c.cardName))}");
     }
 
     public bool PlaceCard(CardData card, int slotIndex)
@@ -72,7 +88,7 @@ public class MatchTurnManager : MonoBehaviour
     {
         roll = Mathf.Clamp(roll, 1, 20);
         CardSlot slot = FindSlot(roll);
-        bool success = slot != null && slot.ExecuteEffect();
+        bool success = slot != null && slot.ExecuteEffect(CurrentPhase);
 
         OnDiceRolled?.Invoke(roll, slot != null ? slot.slotIndex : -1, success);
 

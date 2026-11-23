@@ -10,13 +10,13 @@ public class DraftUIController : MonoBehaviour
     public CardDragDrop[] handCards = new CardDragDrop[5];
     public OpponentCardUI[] opponentCards = new OpponentCardUI[5];
     public ThrowableDice2D dice;
-    public Text phaseText;
     public Text possessionText;
     public Text resultText;
     public Text warningText;
+    public RectTransform deckPile;   // kart dağıtma efektinin başladığı deste
 
     MatchTurnManager manager;
-    readonly Dictionary<AttackPhase, List<CardData>> decks = new Dictionary<AttackPhase, List<CardData>>();
+    List<CardData> deck;
     Coroutine aiRoutine;
     string message = "";
 
@@ -29,17 +29,16 @@ public class DraftUIController : MonoBehaviour
             enabled = false;
             return;
         }
-        BuildTestDecks();
+        deck = CardLibrary.CreateDeck();
 
         manager.OnDiceRolled += HandleDiceRolled;
-        manager.OnPhaseChanged += phase => manager.deck = decks[phase];
         manager.OnPossessionChanged += p => message += p == Possession.Opponent ? "\nTop rakibe geçti!" : "\nTop sana geçti!";
         manager.OnGoalScored += () => message += "\nGOOOL!";
 
         dice.OnThrown += HandleThrown;
         dice.OnResolved += HandleResolved;
 
-        manager.deck = decks[AttackPhase.Phase1_Prep];
+        manager.deck = deck;
         manager.StartTurn();
         DealHand();
         UpdateTexts();
@@ -66,7 +65,6 @@ public class DraftUIController : MonoBehaviour
         for (int i = 0; i < 5 && i < opp.Length; i++)
             if (opponentCards[i] == null) opponentCards[i] = opp[i];
 
-        if (phaseText == null) phaseText = FindText("PhaseText");
         if (possessionText == null) possessionText = FindText("PossessionText");
         if (resultText == null) resultText = FindText("ResultText");
         if (warningText == null) warningText = FindText("WarningText");
@@ -75,7 +73,7 @@ public class DraftUIController : MonoBehaviour
         foreach (var s in slotUIs)
             if (s != null && s.manager == null) s.manager = manager;
 
-        if (dice == null || phaseText == null || possessionText == null || resultText == null) return false;
+        if (dice == null || possessionText == null || resultText == null) return false;
         foreach (var s in slotUIs) if (s == null) return false;
         foreach (var c in handCards) if (c == null) return false;
         foreach (var o in opponentCards) if (o == null) return false;
@@ -117,7 +115,7 @@ public class DraftUIController : MonoBehaviour
         string who = manager.CurrentPossession == Possession.Player ? "Sen" : "Rakip";
         var card = slotIndex >= 0 ? manager.slots[slotIndex].currentCard : null;
         message = $"{who} - Zar: {roll} → Slot {slotIndex}: {(card != null ? card.cardName : "BOŞ")}\n" +
-                  (success ? "BAŞARILI! Faz ilerliyor." : "BAŞARISIZ!");
+                  (success ? "BAŞARILI! Faz ilerliyor." : card != null ? "BAŞARISIZ! Kart bu faza uymuyor." : "BAŞARISIZ! Slot boş.");
     }
 
     void HandleResolved()
@@ -156,6 +154,16 @@ public class DraftUIController : MonoBehaviour
         dice.AutoThrow();
     }
 
+    Transform DeckTransform()
+    {
+        if (deckPile == null)
+        {
+            var go = GameObject.Find("DeckPile");
+            if (go != null) deckPile = (RectTransform)go.transform;
+        }
+        return deckPile;
+    }
+
     void DealHand()
     {
         var dealt = new List<CardData>(manager.hand);
@@ -166,7 +174,7 @@ public class DraftUIController : MonoBehaviour
         for (int i = 0; i < handCards.Length; i++)
         {
             handCards[i].ResetToHome();
-            if (playerTurn) handCards[i].Bind(i < dealt.Count ? dealt[i] : null);
+            if (playerTurn) handCards[i].Deal(i < dealt.Count ? dealt[i] : null, DeckTransform(), 0.4f + i * 0.15f);
             else handCards[i].ShowBack();
 
             if (playerTurn) opponentCards[i].ShowBack();
@@ -179,54 +187,8 @@ public class DraftUIController : MonoBehaviour
     void UpdateTexts()
     {
         bool playerTurn = manager.CurrentPossession == Possession.Player;
-        phaseText.text = $"FAZ: {manager.CurrentPhase}";
-        possessionText.text = $"SIRA: {(playerTurn ? "SENDE" : "RAKİPTE")}";
+        possessionText.text = playerTurn ? "SIRA SENDE" : "SIRA RAKİPTE";
+        possessionText.color = playerTurn ? new Color(0.4f, 1f, 0.5f) : new Color(1f, 0.45f, 0.4f);
         resultText.text = message;
-    }
-
-    void BuildTestDecks()
-    {
-        decks[AttackPhase.Phase1_Prep] = MakeDeck(AttackPhase.Phase1_Prep, new[]
-        {
-            ("Kısa Pas", "Yakındaki oyuncuya güvenli pas.", CardType.Pass, 3, false),
-            ("Savunmadan Çıkış", "Topu orta sahaya taşı.", CardType.Tactic, 4, false),
-            ("Pres Kırma", "Rakip baskısını aş.", CardType.Dribble, 5, false),
-            ("Geri Pas", "Top kaybetme riski.", CardType.Pass, 1, true),
-            ("Hatalı Kontrol", "Top ayağından açıldı.", CardType.Foul, 2, true),
-        });
-        decks[AttackPhase.Phase2_BuildUp] = MakeDeck(AttackPhase.Phase2_BuildUp, new[]
-        {
-            ("Ara Pası", "Savunma arkasına ara pası.", CardType.Pass, 6, false),
-            ("Çalım", "Rakibi ters köşe yap.", CardType.Dribble, 5, false),
-            ("Kanat Ortası", "Ceza sahasına orta.", CardType.Pass, 7, false),
-            ("Top Kaybı", "Top rakibe kaptırıldı.", CardType.Defense, 2, true),
-            ("Ofsayt", "Bayrak kalktı.", CardType.Foul, 1, true),
-        });
-        decks[AttackPhase.Phase3_Finish] = MakeDeck(AttackPhase.Phase3_Finish, new[]
-        {
-            ("Plase Şut", "Köşeye yerden şut.", CardType.Shot, 8, false),
-            ("Röveşata", "Akrobatik vuruş.", CardType.Shot, 10, false),
-            ("Vole", "Havadan sert şut.", CardType.Shot, 9, false),
-            ("Auta Şut", "Top auta gitti.", CardType.Shot, 0, true),
-            ("Kaleci Kurtardı", "Kaleci topu çeldi.", CardType.Defense, 0, true),
-        });
-    }
-
-    static List<CardData> MakeDeck(AttackPhase phase, (string name, string desc, CardType type, int power, bool neg)[] defs)
-    {
-        var list = new List<CardData>();
-        foreach (var d in defs)
-        {
-            var c = ScriptableObject.CreateInstance<CardData>();
-            c.id = $"{phase}_{d.name}";
-            c.cardName = d.name;
-            c.description = d.desc;
-            c.cardType = d.type;
-            c.allowedPhase = phase;
-            c.isNegative = d.neg;
-            c.powerValue = d.power;
-            list.Add(c);
-        }
-        return list;
     }
 }

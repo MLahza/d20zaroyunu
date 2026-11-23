@@ -20,7 +20,7 @@ public class CardSlot
 
     public bool CardPlacementValidation(CardData card, AttackPhase currentPhase)
     {
-        return card != null && card.allowedPhase == currentPhase;
+        return card != null;   // her kart her slota konabilir; faza uyup uymadığı zarda belli olur
     }
 
     public bool TryPlaceCard(CardData card, AttackPhase currentPhase)
@@ -32,12 +32,12 @@ public class CardSlot
 
     public void Clear() => currentCard = null;
 
-    // true = olumlu etki uygulandı, false = boş slot / olumsuz kart
-    public bool ExecuteEffect()
+    // true = kart bu faza uyuyor, false = boş slot / faza uymayan kart
+    public bool ExecuteEffect(AttackPhase phase)
     {
         if (currentCard == null) return false;
 
-        Debug.Log($"[Slot {slotIndex}] {currentCard.cardName} ({currentCard.cardType}) power:{currentCard.powerValue}");
-        return !currentCard.isNegative;
+        Debug.Log($"[Slot {slotIndex}] {currentCard.cardName} ({currentCard.cardType}) power:{currentCard.powerValue} faz:{phase}");
+        return currentCard.FitsPhase(phase);
     }
 }

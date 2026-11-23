@@ -51,6 +51,60 @@ public class CardDragDrop : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
         else view.Show(data);
     }
 
+    // Kart dağıtma efekti: desteden uçarak yerine gelir, sonra çevrilip yüzü açılır.
+    public void Deal(CardData data, Transform source, float delay)
+    {
+        Data = null;
+        view.ShowBack();
+        group.alpha = 0f;
+        group.blocksRaycasts = false;
+        StartCoroutine(DealRoutine(data, source, delay));
+    }
+
+    IEnumerator DealRoutine(CardData data, Transform source, float delay)
+    {
+        yield return null;   // canvas yerleşimi otursun diye bir kare bekle
+        Vector3 homePos = rt.position;
+        Vector3 fromWorld = source != null ? source.position : homePos;
+
+        rt.position = fromWorld;
+        rt.localScale = Vector3.one * 0.4f;
+        rt.localRotation = Quaternion.identity;
+
+        for (float t = 0f; t < delay; t += Time.unscaledDeltaTime) yield return null;
+
+        group.alpha = 1f;
+        const float fly = 0.35f;
+        for (float t = 0f; t < fly; t += Time.unscaledDeltaTime)
+        {
+            float k = Mathf.SmoothStep(0f, 1f, t / fly);
+            rt.position = Vector3.Lerp(fromWorld, homePos, k);
+            rt.localScale = Vector3.one * Mathf.Lerp(0.4f, 1f, k);
+            rt.localRotation = Quaternion.Slerp(Quaternion.identity, homeRotation, k);
+            yield return null;
+        }
+        rt.position = homePos;
+        rt.localScale = Vector3.one;
+        rt.localRotation = homeRotation;
+
+        const float flip = 0.12f;
+        for (float t = 0f; t < flip; t += Time.unscaledDeltaTime)
+        {
+            rt.localScale = new Vector3(1f - t / flip, 1f, 1f);
+            yield return null;
+        }
+        if (data == null) view.ShowBack(); else view.Show(data);
+        for (float t = 0f; t < flip; t += Time.unscaledDeltaTime)
+        {
+            rt.localScale = new Vector3(t / flip, 1f, 1f);
+            yield return null;
+        }
+        rt.localScale = Vector3.one;
+
+        group.blocksRaycasts = true;
+        Data = data;
+    }
+
     public void OnBeginDrag(PointerEventData eventData)
     {
         if (Data == null || DragLocked) { eventData.pointerDrag = null; return; }
@@ -107,7 +161,7 @@ public class CardDragDrop : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
         float inset = slot.InsetPixels;
         float availW = slotRect.rect.width - 12f;
         float availH = slotRect.rect.height - 2f * inset;
-        float s = Mathf.Min(availW / cardSize.x, availH / cardSize.y);
+        float s = Mathf.Min(1f, availW / cardSize.x, availH / cardSize.y);
 
         CurrentSlot = slot;
         DroppedOnSlot = true;

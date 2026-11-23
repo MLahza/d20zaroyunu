@@ -1,5 +1,109 @@
 # CHANGELOG
 
+## 2026-11-23 — 9 Kartlık Deste
+
+### Güncellendi
+- `CardLibrary.cs`: Her türden 3 kart (Pas: Kısa Pas, Uzun Pas, Ara Pası; Asist: Kanat Ortası, Topuk Pası, Gol Pası; Atak: Plase Şut, Vole, Röveşata). Tür kuralları (`FitsPhase`) aynı.
+- `DeckUI.cs`: Deste ekranı kart sayısına göre tek sıra yelpaze dizer (konum/eğim hesaplanır).
+- `AutoSceneBuilder.cs`: Deste ekranında deste kadar kart üretilir.
+
+### Not
+- **Tools > Setup Full Game Scene** yeniden çalıştırılmalı.
+
+## 2026-11-23 — El Her Zaman 5 Kart
+
+### Güncellendi
+- `MatchTurnManager.StartTurn`: Torbalı dağıtım (deste karılıp tur tur çekilir), her el tam 5 kart; her kart ayrı kopya. Konsola `[El] N kart dağıtıldı` yazar.
+
+## 2026-11-23 — Takip Sistemi Tek Sahnede
+
+### Kaldırıldı
+- Ayrı `MatchTracker.unity` sahnesi, `MatchTrackerLoader.cs`, otomatik sahne üretimi ve Build Settings kaydı.
+
+### Güncellendi
+- `MatchTracker.cs`: Ana sahnedeki canvas içinde bir panel olarak çalışır; `Build()` ile editörde de kurulur.
+- `AutoSceneBuilder.cs`: Takip paneli (`MatchTracker`) `DraftUI` altına, zar panelinin üstüne eklenir.
+
+### Not
+- **Tools > Setup Full Game Scene** yeniden çalıştırılmalı.
+
+
+## 2026-11-23 — Kartlar Ekranın Ortasında
+
+### Güncellendi
+- `AutoSceneBuilder.cs`: Rakip kartları, slotlar, el ve sıra yazısı ekranın tam ortasına (x=0.5) hizalandı; önceden sola kayıktı (0.43).
+
+### Not
+- **Tools > Setup Full Game Scene** yeniden çalıştırılmalı.
+
+## 2026-11-23 — Sıra Göstergesi ve Sade Ekran
+
+### Güncellendi
+- `DraftUIController`: Üstte büyük, ortalı sıra yazısı: "SIRA SENDE" (yeşil) / "SIRA RAKİPTE" (kırmızı). Faz yazısı kaldırıldı (takip sahasında "FAZ x/3" var).
+- `AutoSceneBuilder.cs`: Gereksiz yazılar kaldırıldı (RAKİP KARTLARI, TAKTİK SLOTLARI, ELİNDEKİ KARTLAR, DESTE, D20 ZAR başlığı, zar ipucu, deste ipucu). Slot aralıkları, zar sonucu ve "Tüm slotlara kart yerleştirin!" uyarısı kaldı.
+- `MatchTracker.cs`: Bilgi yazısı sadece "FAZ x/3".
+
+### Not
+- **Tools > Setup Full Game Scene** yeniden çalıştırılmalı; eski yerleşimde zar alanı takip sahasının altına uzanıp zarı gizliyordu, yeni yerleşimde zar alanı takip sahasının altında kalır.
+
+## 2026-11-23 — Takip Sahnesi Otomatik Kurulum, Olumsuz Sonuç Kapalı
+
+### Düzeltildi
+- `MatchTrackerLoader.cs`: Olmayan `Application.CanStreamedLevelLoadedByName` yerine `SceneUtility.GetBuildIndexByScenePath` (derleme hatası).
+- `AutoSceneBuilder.cs`: `MatchTracker.unity` yoksa editör açılırken bir kez otomatik üretilir ve Build Settings'e eklenir (`AutoCreateTrackerScene`).
+
+### Güncellendi
+- `CardData.StrictPhaseRules` (varsayılan `false`): Deneme aşamasında kartlar fazdan bağımsız hep olumlu; faza uymama kuralını geri açmak için `true` yap.
+
+### Not
+- Takip sahası Play modunda zar panelinin üstünde görünür (Edit modunda görünmez, ayrı sahnede).
+
+## 2026-11-23 — Sadece Pas/Asist/Atak Kartları ve Maç Takip Sahası
+
+### Eklendi
+- `CardLibrary.cs`: Oyunun tek destesi (Pas, Asist, Atak); `DraftUIController` ve `DeckUI` bunu kullanır.
+- `MatchTracker.cs`: Mini saha (resimdeki dizilim: iki takım 5'er oyuncu, kaleciler, ceza sahaları, orta daire), top, skor. Faza göre top ve oyuncular hücum yönüne kayar, gol anında "GOOOL!" ve skor artar. Deste overlay'i açıkken gizlenir.
+- `MatchTrackerLoader.cs`: `MatchTracker` sahnesini additive yükler; sahne yoksa sessizce atlar.
+- `AutoSceneBuilder.cs`: `Tools > Setup Match Tracker Scene` (ve Full Game Scene içinde otomatik) ayrı `Assets/Scenes/MatchTracker.unity` sahnesini üretip Build Settings'e ekler.
+- `CardData.FitsPhase`: Pas 1-2, Asist 2-3, Atak 3. fazda olumlu.
+
+### Kaldırıldı
+- Faul, savunma, geri pas, ofsayt, auta şut vb. tüm olumsuz/eski faz kartları ve test desteleri.
+
+### Güncellendi
+- `CardSlot`: Her kart her slota konabilir; başarı artık kartın faza uymasına bağlı (`ExecuteEffect(phase)`).
+- Zar paneli: zar alanı küçüldü, üst boşluk takip sahasına ayrıldı.
+
+### Not
+- **Tools > Setup Full Game Scene** yeniden çalıştırılmalı.
+- Takip sistemini kaldırmak için `Assets/Scenes/MatchTracker.unity` dosyasını sil.
+
+## 2026-11-23 — Kart Dağıtma Efekti ve Yelpaze El
+
+### Eklendi
+- `CardDragDrop.Deal()`: Kart desteden uçarak yerine gelir (ölçek + eğim), sonra yatay çevrilip yüzü açılır; gelene kadar kart yok/kapalı ve sürüklenemez.
+- `DraftUIController`: Oyun başında el boştur, ardından kartlar desteden sırayla dağıtılır (oyuncu sırası her başladığında).
+
+### Güncellendi
+- `AutoSceneBuilder.cs`: Oyuncu eli tekrar hafif binen, eğimli yelpaze (elde tutma görünümü); küçük kart boyutu korundu. `BuildDeck` deste referansını döndürür.
+
+### Not
+- **Tools > Setup Full Game Scene** menüsü yeniden çalıştırılmalı.
+
+## 2026-11-23 — Kart Destesi, Küçük ve Düzenli Yerleşim
+
+### Eklendi
+- `DeckUI.cs`: Sahne kenarındaki deste. Tıklayınca Pas / Asist / Atak kartları animasyonlu (stagger + EaseOutBack, yelpaze) ekranda açılır; overlay'e tıklayınca desteye geri toplanır.
+- `CardEnums.cs`: `CardType.Attack`, `CardType.Assist`; `CardView.cs`: bu türlerin renk ve etiketleri.
+
+### Güncellendi
+- `AutoSceneBuilder.cs`: Kartlar ve slotlar küçültüldü; rakip kartları, slotlar ve el aynı 5 sütun merkezine hizalı (eğim/kavis kaldırıldı). Sol kenara 4 katmanlı deste (`BuildDeck`).
+- `CardDragDrop.cs`: Slota oturan kart en fazla 1x ölçeğe büyür.
+
+### Not
+- **Tools > Setup Full Game Scene** menüsü yeniden çalıştırılmalı.
+- Deste şimdilik sadece gösterim; oynanış destesi (faz destesi) değişmedi.
+
 ## 2026-11-09 — Gerçek Kart Görünümü ve Yelpaze Dizilimi
 
 ### Eklendi
