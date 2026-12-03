@@ -9,6 +9,8 @@ public class CardData : ScriptableObject
     public CardType cardType;
     public AttackPhase allowedPhase;
     public bool isNegative;
+    public NegativeEffect negativeEffect;
+    public bool isSetPiece;   // duran top kartı: destede yok, sadece korner/serbest vuruş/penaltı/taçta ele gelir
     public int powerValue;
 
     // Kart hangi fazda olumlu sonuç verir: Pas 1-2, Asist 2-3, Atak 3. faz.
@@ -17,6 +19,7 @@ public class CardData : ScriptableObject
 
     public bool FitsPhase(AttackPhase phase)
     {
+        if (isNegative) return false;   // olumsuz kart hiçbir fazda başarı getirmez
         if (!StrictPhaseRules) return true;
         switch (cardType)
         {

@@ -25,13 +25,19 @@ public class SlotUI : MonoBehaviour, IDropHandler
     public void OnDrop(PointerEventData eventData)
     {
         if (eventData.pointerDrag == null) return;
-        var card = eventData.pointerDrag.GetComponent<CardDragDrop>();
-        if (card == null || card.Data == null || Occupant != null) return;
-        if (!manager.PlaceCard(card.Data, slotIndex)) return;
+        PlaceCard(eventData.pointerDrag.GetComponent<CardDragDrop>());
+    }
+
+    // Sürükle-bırak ve "Rastgele Diz" ikisi de buradan yerleştirir.
+    public bool PlaceCard(CardDragDrop card)
+    {
+        if (card == null || card.Data == null || Occupant != null) return false;
+        if (!manager.PlaceCard(card.Data, slotIndex)) return false;
 
         Occupant = card;
         card.SnapTo(this);
         Refresh();
+        return true;
     }
 
     public void Release(CardDragDrop card)
@@ -53,7 +59,7 @@ public class SlotUI : MonoBehaviour, IDropHandler
     public void SetAICard(CardData card)
     {
         aiOccupied = true;
-        if (aiText != null) aiText.text = $"<b>{card.cardName}</b>\nGüç: {card.powerValue}";
+        if (aiText != null) aiText.text = "";   // rakibin kartı artık slota uçarak yerleşiyor, yazıya gerek yok
         Refresh();
     }
 

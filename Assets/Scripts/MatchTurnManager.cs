@@ -6,21 +6,40 @@ public class MatchTurnManager : MonoBehaviour
 {
     public const int HandSize = 5;
 
-    public AttackPhase CurrentPhase { get; private set; } = AttackPhase.Phase1_Prep;
+    // Topun sahadaki durumu; kart dağıtımı ve başarı buna göre belirlenir.
+    public PlayState State { get; private set; } = PlayState.Kickoff;
+
+    // Eski faz bilgisi bölgeden türetilir: kendi yarı/orta saha = 1, hücum bölgesi = 2, ceza sahası = 3
+    public AttackPhase CurrentPhase =>
+        State.zone <= Zone.Midfield ? AttackPhase.Phase1_Prep :
+        State.zone == Zone.FinalThird ? AttackPhase.Phase2_BuildUp : AttackPhase.Phase3_Finish;
+
     public Possession CurrentPossession { get; private set; } = Possession.Player;
 
     public CardSlot[] slots = new CardSlot[HandSize];
     public List<CardData> deck = new List<CardData>();
+    public List<CardData> setPieceCards = new List<CardData>();
     public List<CardData> hand = new List<CardData>();
 
     public event Action<int, int, bool> OnDiceRolled;   // roll, slotIndex, success
     public event Action<AttackPhase> OnPhaseChanged;
     public event Action<Possession> OnPossessionChanged;
     public event Action OnGoalScored;
+    public event Action<ShotOutcome> OnShotResolved;    // gol dışı sonuçlar da (kurtarış, korner, direk, aut)
+    public event Action<string> OnMatchEvent;            // anlatım: "Top taca çıktı", "Penaltı!" vb.
+
+    // Hücum eden takım kart başarıyla oynadıktan sonra rakibin faul yapma ihtimali
+    const float BoxFoulChance = 0.03f;         // ceza sahasında → penaltı
+    const float FinalThirdFoulChance = 0.07f;  // hücum bölgesinde → serbest vuruş
+    const float ThrowInChance = 0.4f;          // kanatta top kaybı: top taca çıkar
 
     static readonly int[,] Ranges = { { 0, 4 }, { 5, 9 }, { 10, 13 }, { 14, 17 }, { 18, 20 } };
 
-    void Awake() => InitSlots();
+    void Awake()
+    {
+        InitSlots();
+        if (setPieceCards.Count == 0) setPieceCards = CardLibrary.CreateSetPieces();
+    }
 
     void InitSlots()
     {
@@ -36,22 +55,11 @@ public class MatchTurnManager : MonoBehaviour
 
         if (deck.Count == 0) return;
 
-        // Torbalı dağıtım: desteyi karıp tur tur çek; her el tam HandSize kart, her kart ayrı kopya.
-        var bag = new List<CardData>();
-        while (bag.Count < HandSize)
-        {
-            var round = new List<CardData>(deck);
-            for (int i = round.Count - 1; i > 0; i--)
-            {
-                int j = UnityEngine.Random.Range(0, i + 1);
-                (round[i], round[j]) = (round[j], round[i]);
-            }
-            bag.AddRange(round);
-        }
-        for (int i = 0; i < HandSize; i++)
-            hand.Add(Instantiate(bag[i]));
+        // Duruma göre dağıtım: normal oyunda 3 uyumlu + 1 güvenli + 1 risk, duran topta o duran topun kartları.
+        foreach (var c in CardRules.DealHand(deck, setPieceCards, State, HandSize))
+            hand.Add(Instantiate(c));
 
-        Debug.Log($"[El] {hand.Count} kart dağıtıldı: {string.Join(", ", hand.ConvertAll(c => c.cardName))}");
+        Debug.Log($"[El] {State.Describe()} | {hand.Count} kart: {string.Join(", ", hand.ConvertAll(c => c.cardName + (CardRules.Fits(c, State) ? "" : c.isNegative ? " (olumsuz)" : " (uyumsuz)")))}");
     }
 
     public bool PlaceCard(CardData card, int slotIndex)
@@ -88,12 +96,93 @@ public class MatchTurnManager : MonoBehaviour
     {
         roll = Mathf.Clamp(roll, 1, 20);
         CardSlot slot = FindSlot(roll);
-        bool success = slot != null && slot.ExecuteEffect(CurrentPhase);
+        var card = slot != null ? slot.currentCard : null;
+
+        // Olumsuz kart: başarısız sayılır ve kartın cezası uygulanır.
+        if (card != null && card.isNegative)
+        {
+            Debug.Log($"[Slot {slot.slotIndex}] OLUMSUZ: {card.cardName} ({card.negativeEffect})");
+            OnDiceRolled?.Invoke(roll, slot.slotIndex, false);
+            ApplyNegative(card.negativeEffect);
+            return;
+        }
+
+        // Başarı: kart topun o anki durumuna uyuyor mu (yerdeki topa kafa vuruşu olmaz vb.)
+        if (slot != null) slot.ExecuteEffect(CurrentPhase);
+        bool success = card != null && CardRules.Fits(card, State);
 
         OnDiceRolled?.Invoke(roll, slot != null ? slot.slotIndex : -1, success);
 
-        if (success) AdvancePhase();
-        else SwitchPossession(Other(CurrentPossession));
+        if (!success) { LoseBall(); return; }
+
+        if (CardRules.IsShot(card)) { ResolveShot(card); return; }
+
+        // Başarılı pas/asist: top ilerler. Rakip bazen faulle durdurur.
+        var next = CardRules.Apply(card, State);
+        if (next.zone == Zone.Box && next.ball != BallHeight.Air && UnityEngine.Random.value < BoxFoulChance)
+        {
+            next.setPiece = SetPiece.Penalty;
+            next.lane = Lane.Center;
+            next.ball = BallHeight.Ground;
+            OnMatchEvent?.Invoke("Rakip ceza sahasında faul yaptı: PENALTI!");
+        }
+        else if (next.zone == Zone.FinalThird && UnityEngine.Random.value < FinalThirdFoulChance)
+        {
+            next.setPiece = SetPiece.FreeKick;
+            next.ball = BallHeight.Ground;
+            OnMatchEvent?.Invoke("Rakip faul yaptı: tehlikeli serbest vuruş!");
+        }
+        SetState(next);
+    }
+
+    // Top kaybı: rakip topu kaybedilen yerden alır; kanatta ise top taca çıkabilir.
+    void LoseBall()
+    {
+        var start = CardRules.Mirror(State);
+        if (State.OnWing && State.setPiece == SetPiece.None && UnityEngine.Random.value < ThrowInChance)
+        {
+            start.setPiece = SetPiece.ThrowIn;
+            OnMatchEvent?.Invoke("Top taca çıktı.");
+        }
+        SwitchPossession(Other(CurrentPossession), start);
+    }
+
+    void ResolveShot(CardData card)
+    {
+        var outcome = CardRules.ResolveShot(card, State);
+        Debug.Log($"[Şut] {card.cardName} → {outcome}");
+        OnShotResolved?.Invoke(outcome);
+
+        switch (outcome)
+        {
+            case ShotOutcome.Goal:
+                OnGoalScored?.Invoke();
+                SwitchPossession(Other(CurrentPossession), PlayState.Kickoff);   // santra
+                break;
+
+            case ShotOutcome.Corner:   // savunmaya / kaleciye çarpıp kornere gitti: top sende
+                SetState(new PlayState
+                {
+                    zone = Zone.Box,
+                    lane = UnityEngine.Random.value < 0.5f ? Lane.Left : Lane.Right,
+                    ball = BallHeight.Ground,
+                    setPiece = SetPiece.Corner,
+                });
+                break;
+
+            case ShotOutcome.Post:     // direkten döndü: dönen topu kim kaparsa
+                if (UnityEngine.Random.value < 0.5f)
+                {
+                    OnMatchEvent?.Invoke("Dönen top yine sende!");
+                    SetState(new PlayState { zone = Zone.Box, lane = Lane.Center, ball = BallHeight.Ground, lastCard = card.cardName });
+                }
+                else SwitchPossession(Other(CurrentPossession), PlayState.GoalKick);
+                break;
+
+            default:                   // kaleci kurtardı ya da aut: rakip kendi yarısından başlar
+                SwitchPossession(Other(CurrentPossession), PlayState.GoalKick);
+                break;
+        }
     }
 
     static Possession Other(Possession p) => p == Possession.Player ? Possession.Opponent : Possession.Player;
@@ -105,31 +194,47 @@ public class MatchTurnManager : MonoBehaviour
         return null;
     }
 
-    void AdvancePhase()
+    void ApplyNegative(NegativeEffect effect)
     {
-        if (CurrentPhase == AttackPhase.Phase3_Finish)
+        switch (effect)
         {
-            OnGoalScored?.Invoke();
-            SwitchPossession(Other(CurrentPossession));
-            return;
+            case NegativeEffect.Reset:
+                StartAttack(PlayState.GoalKick);   // oyun durdu, atak geriden yeniden kurulur
+                break;
+            case NegativeEffect.CounterAttack:
+            {
+                // kontra: rakip topu kaptığı yerden, en az orta sahadan hızla çıkar
+                var start = CardRules.Mirror(State);
+                if (start.zone < Zone.Midfield) start.zone = Zone.Midfield;
+                SwitchPossession(Other(CurrentPossession), start);
+                break;
+            }
+            default:
+            {
+                // ofsayt / faul / sarı kart: rakip serbest vuruşla, olayın olduğu yerden başlar
+                var start = CardRules.Mirror(State);
+                if (start.zone == Zone.FinalThird) start.setPiece = SetPiece.FreeKick;
+                SwitchPossession(Other(CurrentPossession), start);
+                break;
+            }
         }
+    }
 
-        CurrentPhase++;
+    void SetState(PlayState s)
+    {
+        State = s;
         OnPhaseChanged?.Invoke(CurrentPhase);
         StartTurn();
     }
 
-    void SwitchPossession(Possession to)
+    void SwitchPossession(Possession to, PlayState start)
     {
         CurrentPossession = to;
-        ResetAttack();
+        StartAttack(start);
         OnPossessionChanged?.Invoke(to);
     }
 
-    public void ResetAttack()
-    {
-        CurrentPhase = AttackPhase.Phase1_Prep;
-        OnPhaseChanged?.Invoke(CurrentPhase);
-        StartTurn();
-    }
+    public void ResetAttack() => StartAttack(PlayState.Kickoff);
+
+    void StartAttack(PlayState start) => SetState(start);
 }

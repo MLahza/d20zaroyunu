@@ -176,6 +176,22 @@ public class ThrowableDice2D : MonoBehaviour, IPointerDownHandler, IDragHandler,
         return p;
     }
 
+    // Zar atma sırası başlarken zarı ekranın ortasına, durgun halde getirir
+    public void ResetToCenter()
+    {
+        if (!ready || rolling) return;
+        holding = false;
+        body.linearDamping = linearDamping;
+        body.linearVelocity = Vector2.zero;
+        body.angularVelocity = 0f;
+        body.position = origin;
+        body.SetRotation(0f);
+        body.transform.position = origin;
+        diceRect.anchoredPosition = Vector2.zero;
+        diceRect.localRotation = Quaternion.identity;
+        valueText.text = "-";
+    }
+
     public void AutoThrow()
     {
         if (!ready || rolling) return;

@@ -12,6 +12,7 @@ public class CardDragDrop : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
     public SlotUI CurrentSlot { get; private set; }
     public bool DroppedOnSlot { get; private set; }
     public static bool DragLocked;
+    public static System.Func<CardData, bool> PlayableCheck;   // elde: kart topun durumuna uyuyor mu
 
     bool dragging;
 
@@ -93,7 +94,12 @@ public class CardDragDrop : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
             rt.localScale = new Vector3(1f - t / flip, 1f, 1f);
             yield return null;
         }
-        if (data == null) view.ShowBack(); else view.Show(data);
+        if (data == null) view.ShowBack();
+        else
+        {
+            view.Show(data);
+            if (!data.isNegative && PlayableCheck != null) view.SetPlayable(PlayableCheck(data));
+        }
         for (float t = 0f; t < flip; t += Time.unscaledDeltaTime)
         {
             rt.localScale = new Vector3(t / flip, 1f, 1f);
@@ -126,6 +132,7 @@ public class CardDragDrop : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
         rt.localRotation = Quaternion.identity;
         rt.position = worldPos;
         rt.SetAsLastSibling();
+        view.SetTextScale(1f);
 
         group.blocksRaycasts = false;
         group.alpha = 0.85f;
@@ -150,42 +157,59 @@ public class CardDragDrop : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
     public void SnapTo(SlotUI slot)
     {
         var slotRect = (RectTransform)slot.transform;
+        if (rt.parent == homeParent) cardSize = rt.rect.size;   // "Rastgele Diz": kart elden doğrudan gelir
         Vector3 worldPos = rt.position;
+        Quaternion worldRot = rt.rotation;
+        Vector2 curSize = rt.rect.size;
 
-        rt.SetParent(slotRect, false);
+        // Animasyon en üst katmanda yapılır, bitince slota yerleşir: yoldaki slotların altında kalmaz.
+        rt.SetParent(dragLayer, false);
         rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
-        rt.sizeDelta = cardSize;
+        rt.sizeDelta = curSize;
         rt.localScale = Vector3.one;
         rt.position = worldPos;
+        rt.rotation = worldRot;
+        rt.SetAsLastSibling();
 
         float inset = slot.InsetPixels;
         float availW = slotRect.rect.width - 12f;
         float availH = slotRect.rect.height - 2f * inset;
-        float s = Mathf.Min(1f, availW / cardSize.x, availH / cardSize.y);
+        // Slotu dolduracak kadar büyür (gerçek boyutla, yazılar net kalsın diye ölçek kullanılmaz)
+        float s = Mathf.Min(availW / cardSize.x, availH / cardSize.y);
 
         CurrentSlot = slot;
         DroppedOnSlot = true;
 
         StopAllCoroutines();
-        StartCoroutine(SnapRoutine(Vector2.zero, s));
+        StartCoroutine(SnapRoutine(slotRect, s));
     }
 
-    IEnumerator SnapRoutine(Vector2 targetPos, float targetScale)
+    IEnumerator SnapRoutine(RectTransform slotRect, float targetScale)
     {
-        const float duration = 0.15f;
-        Vector2 startPos = rt.anchoredPosition;
-        float startScale = rt.localScale.x;
+        Vector3 startWorld = rt.position;
+        Vector2 startSize = rt.sizeDelta;
+        Vector2 targetSize = cardSize * targetScale;
+        float startK = startSize.x / Mathf.Max(1f, cardSize.x);
+        Quaternion startRot = rt.localRotation;
+        float dur = startRot == Quaternion.identity ? 0.18f : 0.3f;   // elden gelen kart biraz daha uzun süzülür
 
-        for (float t = 0f; t < duration; t += Time.unscaledDeltaTime)
+        for (float t = 0f; t < dur; t += Time.unscaledDeltaTime)
         {
-            float k = Mathf.SmoothStep(0f, 1f, t / duration);
-            rt.anchoredPosition = Vector2.Lerp(startPos, targetPos, k);
-            rt.localScale = Vector3.one * Mathf.Lerp(startScale, targetScale, k);
+            float k = Mathf.SmoothStep(0f, 1f, t / dur);
+            rt.position = Vector3.Lerp(startWorld, slotRect.position, k);
+            rt.sizeDelta = Vector2.Lerp(startSize, targetSize, k);
+            view.SetTextScale(Mathf.Lerp(startK, targetScale, k));
+            rt.localRotation = Quaternion.Slerp(startRot, Quaternion.identity, k);
             yield return null;
         }
 
-        rt.anchoredPosition = targetPos;
-        rt.localScale = Vector3.one * targetScale;
+        rt.SetParent(slotRect, false);
+        rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.anchoredPosition = Vector2.zero;
+        rt.sizeDelta = targetSize;
+        rt.localScale = Vector3.one;
+        rt.localRotation = Quaternion.identity;
+        view.SetTextScale(targetScale);
     }
 
     public void ResetToHome()
@@ -200,6 +224,7 @@ public class CardDragDrop : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
         rt.localScale = Vector3.one;
         rt.localRotation = homeRotation;
         rt.SetSiblingIndex(homeSibling);
+        view.SetTextScale(1f);
 
         CurrentSlot = null;
         DroppedOnSlot = false;

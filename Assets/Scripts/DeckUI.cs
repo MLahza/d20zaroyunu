@@ -16,9 +16,43 @@ public class DeckUI : MonoBehaviour
 
     public CardData[] Cards { get; private set; }
 
-    // Deste ekranında kartlar tek sıra, hafif yelpaze: orta kart düz, kenarlar eğik
-    float TargetXAt(int i) => (i - (showcaseViews.Length - 1) * 0.5f) * 185f;
-    float TargetRotAt(int i) => -(i - (showcaseViews.Length - 1) * 0.5f) * 2.5f;
+    // Deste ekranında her kart türü kendi satırında (satır başına en fazla PerRow kart),
+    // her satır hafif yelpaze: orta kart düz, kenarlar eğik. Satır arttıkça kartlar küçülür.
+    const int PerRow = 9;
+    const float ColStep = 185f, RowStep = 250f;
+
+    int[] rowOf = new int[0], colOf = new int[0], rowCounts = new int[] { 0 };
+    int RowCount => rowCounts.Length;
+    float TargetScale => RowCount <= 2 ? 1f : RowCount == 3 ? 0.8f : RowCount == 4 ? 0.68f : 0.58f;
+
+    void ComputeLayout()
+    {
+        int n = showcaseViews.Length;
+        rowOf = new int[n];
+        colOf = new int[n];
+        var counts = new System.Collections.Generic.List<int>();
+        int r = 0, c = 0;
+        for (int i = 0; i < n; i++)
+        {
+            bool newType = i > 0 && i < Cards.Length && GroupOf(Cards[i]) != GroupOf(Cards[i - 1]);
+            if (i > 0 && (newType || c >= PerRow)) { counts.Add(c); r++; c = 0; }
+            rowOf[i] = r;
+            colOf[i] = c++;
+        }
+        counts.Add(c);
+        rowCounts = counts.ToArray();
+    }
+
+    static int GroupOf(CardData c) => c.isSetPiece ? 100 : (int)c.cardType;
+
+    Vector3 TargetPosAt(int i)
+    {
+        int r = rowOf[i];
+        float x = (colOf[i] - (rowCounts[r] - 1) * 0.5f) * ColStep * TargetScale;
+        float y = ((RowCount - 1) * 0.5f - r) * RowStep * TargetScale - 20f;
+        return new Vector3(x, y, 0f);
+    }
+    float TargetRotAt(int i) => -(colOf[i] - (rowCounts[rowOf[i]] - 1) * 0.5f) * 2.5f;
 
     RectTransform overlayRt;
     Coroutine routine;
@@ -27,9 +61,15 @@ public class DeckUI : MonoBehaviour
     void Start()
     {
         OverlayVisible = false;
-        Cards = CardLibrary.CreateDeck().ToArray();
+        var all = CardLibrary.CreateDeck();
+        all.AddRange(CardLibrary.CreateSetPieces());   // en altta duran top satırı
+        Cards = all.ToArray();
+        ComputeLayout();
 
         overlayRt = (RectTransform)overlayGroup.transform;
+        // Arka plan opak olsun: oyun ekranındaki el/rakip kartları deste ekranının arkasından görünmesin.
+        var overlayImg = overlayGroup.GetComponent<Image>();
+        if (overlayImg != null) overlayImg.color = new Color(0.03f, 0.1f, 0.05f, 1f);
         for (int i = 0; i < showcaseViews.Length && i < Cards.Length; i++)
             showcaseViews[i].Show(Cards[i]);
 
@@ -71,6 +111,11 @@ public class DeckUI : MonoBehaviour
     {
         OverlayVisible = true;
         overlayGroup.gameObject.SetActive(true);
+        // Ayrı sıralama katmanı: zar (50) ve mesajların (45) da üstünde
+        var c = overlayGroup.GetComponent<Canvas>();
+        if (c == null) { c = overlayGroup.gameObject.AddComponent<Canvas>(); overlayGroup.gameObject.AddComponent<GraphicRaycaster>(); }
+        c.overrideSorting = true;
+        c.sortingOrder = 60;
         overlayGroup.transform.SetAsLastSibling();
         overlayGroup.blocksRaycasts = true;
 
@@ -94,8 +139,8 @@ public class DeckUI : MonoBehaviour
                 float k = Mathf.Clamp01((t - i * stagger) / cardTime);
                 float e = EaseOutBack(k);
                 var rt = (RectTransform)showcaseViews[i].transform;
-                rt.localPosition = Vector3.LerpUnclamped(start, new Vector3(TargetXAt(i), 0f, 0f), e);
-                rt.localScale = Vector3.one * Mathf.LerpUnclamped(0.3f, 1f, e);
+                rt.localPosition = Vector3.LerpUnclamped(start, TargetPosAt(i), e);
+                rt.localScale = Vector3.one * Mathf.LerpUnclamped(0.3f, TargetScale, e);
                 rt.localRotation = Quaternion.Euler(0f, 0f, Mathf.LerpUnclamped(0f, TargetRotAt(i), e));
             }
             yield return null;
@@ -105,8 +150,8 @@ public class DeckUI : MonoBehaviour
         for (int i = 0; i < showcaseViews.Length; i++)
         {
             var rt = (RectTransform)showcaseViews[i].transform;
-            rt.localPosition = new Vector3(TargetXAt(i), 0f, 0f);
-            rt.localScale = Vector3.one;
+            rt.localPosition = TargetPosAt(i);
+            rt.localScale = Vector3.one * TargetScale;
             rt.localRotation = Quaternion.Euler(0f, 0f, TargetRotAt(i));
         }
     }

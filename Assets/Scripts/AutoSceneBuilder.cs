@@ -14,7 +14,7 @@ public static class AutoSceneBuilder
     {
         font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 
-        Canvas canvas = Object.FindFirstObjectByType<Canvas>();
+        Canvas canvas = Object.FindAnyObjectByType<Canvas>();
         if (canvas == null)
         {
             var go = new GameObject("Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
@@ -26,7 +26,7 @@ public static class AutoSceneBuilder
             scaler.matchWidthOrHeight = 0.5f;
         }
 
-        if (Object.FindFirstObjectByType<EventSystem>() == null)
+        if (Object.FindAnyObjectByType<EventSystem>() == null)
         {
             var es = new GameObject("EventSystem", typeof(EventSystem));
 #if ENABLE_INPUT_SYSTEM
@@ -51,49 +51,109 @@ public static class AutoSceneBuilder
 
 
         // Tüm satırlar aynı 5 sütun merkezine hizalı: sütun i merkezi = centerX + (i-2)*step
-        const float colW = 0.085f, step = 0.105f;
-        const float rowLeft = 0.26f, rowRight = 0.74f;
         const float centerX = 0.5f;
         const float cardW = 0.065f, cardH = 0.165f;
         var panelDark = new Color(0.2f, 0.2f, 0.2f, 0.9f);
 
-        ctrl.possessionText = Label(root, "PossessionText", "SIRA", 46, new Vector2(rowLeft, 0.93f), new Vector2(rowRight, 0.995f), TextAnchor.MiddleCenter);
-        ctrl.possessionText.fontStyle = FontStyle.Bold;
+        // ---- Düzen: ortada geniş mini saha, üstte rakibin eli, altta oyuncunun eli, sağda olay yazıları ----
+        // Stadyum: tribün, çim kenar ve reklam panoları (her şeyin arkasında)
+        Vector2 pitchMin = new Vector2(0.16f, 0.215f), pitchMax = new Vector2(0.84f, 0.84f);
+        var stadiumRt = Panel(root, "Stadium", Vector2.zero, Vector2.one, Color.clear);
+        stadiumRt.GetComponent<Image>().raycastTarget = false;
+        var stadium = stadiumRt.gameObject.AddComponent<StadiumView>();
+        stadium.pitchMin = pitchMin;
+        stadium.pitchMax = pitchMax;
+        stadium.Build();
 
+        // Mini saha (maç takibi): ekrana ortalı ve geniş
+        var trackerRt = Panel(root, "MatchTracker", pitchMin, pitchMax, Color.clear);
+        trackerRt.GetComponent<Image>().raycastTarget = false;
+        // Skor tablosu: sağ üst köşe
+        var scoreRt = Panel(root, "ScoreBoard", new Vector2(0.80f, 0.915f), new Vector2(0.99f, 0.99f), Color.clear);
+        scoreRt.GetComponent<Image>().raycastTarget = false;
+        var tracker = trackerRt.gameObject.AddComponent<MatchTracker>();
+        tracker.scoreAnchor = scoreRt;
+        tracker.Build();
+
+        ctrl.possessionText = Label(root, "PossessionText", "SIRA", 40, new Vector2(0.015f, 0.925f), new Vector2(0.3f, 0.995f), TextAnchor.MiddleLeft);
+        ctrl.possessionText.fontStyle = FontStyle.Bold;
+        var posOutline = ctrl.possessionText.gameObject.AddComponent<Outline>();
+        posOutline.effectColor = new Color(0f, 0f, 0f, 0.9f);
+        posOutline.effectDistance = new Vector2(2.5f, -2.5f);
+
+        // Sağ sütun: yönlendirme (kart yerleştir / zarı at)
+        var warn = Label(root, "WarningText", "", 26, new Vector2(0.885f, 0.40f), new Vector2(0.995f, 0.60f), TextAnchor.MiddleCenter);
+        warn.color = new Color(1f, 0.8f, 0.3f, 1f);
+        warn.fontStyle = FontStyle.Bold;
+        var warnOutline = warn.gameObject.AddComponent<Outline>();
+        warnOutline.effectColor = new Color(0f, 0f, 0f, 0.9f);
+        warnOutline.effectDistance = new Vector2(2.5f, -2.5f);
+        ctrl.warningText = warn;
+
+        // Rakibin eli: oyuncunun eli gibi hafif binen yelpaze, üstte aynalanmış (kenarlar yukarı kalkık), sahanın üstünde
+        const float oppW = 0.045f, oppH = 0.115f, oppStep = 0.04f;
         for (int i = 0; i < 5; i++)
         {
-            float x0 = centerX + (i - 2) * step - cardW * 0.5f;
-            var oc = Panel(root, $"Opp_{i}", new Vector2(x0, 0.745f), new Vector2(x0 + cardW, 0.745f + cardH), Color.white);
+            float t = i - 2;
+            float x0 = centerX + t * oppStep - oppW * 0.5f;
+            float yOff = t * t * 0.006f;
+            var oc = Panel(root, $"Opp_{i}", new Vector2(x0, 0.85f + yOff), new Vector2(x0 + oppW, 0.85f + oppH + yOff), Color.white);
+            oc.localRotation = Quaternion.Euler(0f, 0f, t * 5f);
             var ui = oc.gameObject.AddComponent<OpponentCardUI>();
-            ui.view = BuildCardFace(oc, 0.75f);
+            ui.view = BuildCardFace(oc, 0.5f);
             ctrl.opponentCards[i] = ui;
         }
 
+        // Hamle overlay'i: sırası gelen tarafın slotları ekrana ortalı açılır, kartlar dizilince aşağı çekilir
+        const float ovMinX = 0.12f, ovMaxX = 0.88f, ovMinY = 0.215f, ovMaxY = 0.845f;
+        var overlayRt = Panel(root, "SlotOverlay", new Vector2(ovMinX, ovMinY), new Vector2(ovMaxX, ovMaxY), new Color(0.03f, 0.07f, 0.05f, 0.85f));
+        overlayRt.gameObject.AddComponent<CanvasGroup>();
+        ctrl.slotOverlay = overlayRt;
+        ctrl.overlayTitle = Label(overlayRt, "OverlayTitle", "KARTLARINI YERLEŞTİR", 40, new Vector2(0f, 0.885f), new Vector2(1f, 0.99f), TextAnchor.MiddleCenter);
+        ctrl.overlayTitle.fontStyle = FontStyle.Bold;
+
         string[] ranges = { "0-4", "5-9", "10-13", "14-17", "18-20" };
+        const float slotMinY = 0.30f, slotMaxY = 0.765f;   // ekran oranı: büyük slotlar, kartlar okunaklı
+        const float bigColW = 0.125f, bigStep = 0.145f;
         for (int i = 0; i < 5; i++)
         {
-            float x0 = centerX + (i - 2) * step - colW * 0.5f;
-            var box = Panel(root, $"Slot_{i}", new Vector2(x0, 0.49f), new Vector2(x0 + colW, 0.70f), panelDark);
+            float cx = centerX + (i - 2) * bigStep;
+            float x0 = (cx - bigColW * 0.5f - ovMinX) / (ovMaxX - ovMinX);
+            float x1 = (cx + bigColW * 0.5f - ovMinX) / (ovMaxX - ovMinX);
+            float y0 = (slotMinY - ovMinY) / (ovMaxY - ovMinY);
+            float y1 = (slotMaxY - ovMinY) / (ovMaxY - ovMinY);
+            var box = Panel(overlayRt, $"Slot_{i}", new Vector2(x0, y0), new Vector2(x1, y1), panelDark);
             var slot = box.gameObject.AddComponent<SlotUI>();
             slot.slotIndex = i;
             slot.manager = manager;
             slot.background = box.GetComponent<Image>();
             slot.aiText = Label(box, "AIText", "", 20, new Vector2(0.05f, 0.1f), new Vector2(0.95f, 0.85f), TextAnchor.MiddleCenter);
             slot.aiText.supportRichText = true;
-            slot.label = Label(box, "Text", $"[{ranges[i]}]", 22, new Vector2(0f, 0.87f), Vector2.one, TextAnchor.MiddleCenter);
-            slot.labelFraction = 0.13f;
+            slot.label = Label(box, "Text", $"[{ranges[i]}]", 30, new Vector2(0f, 0.9f), Vector2.one, TextAnchor.MiddleCenter);
+            slot.label.fontStyle = FontStyle.Bold;
+            slot.labelFraction = 0.1f;
             ctrl.slotUIs[i] = slot;
         }
 
-        ctrl.resultText = Label(root, "ResultText", "", 30, new Vector2(rowLeft, 0.385f), new Vector2(rowRight, 0.485f), TextAnchor.MiddleCenter);
+        var rb = Panel(overlayRt, "RandomPlaceButton", new Vector2(0.4f, 0.02f), new Vector2(0.6f, 0.115f), new Color(0.95f, 0.75f, 0.2f, 1f));
+        var randomBtn = rb.gameObject.AddComponent<Button>();
+        randomBtn.targetGraphic = rb.GetComponent<Image>();
+        var rbColors = randomBtn.colors;
+        rbColors.disabledColor = new Color(0.45f, 0.45f, 0.45f, 0.6f);
+        randomBtn.colors = rbColors;
+        var rbText = Label(rb, "Text", "RASTGELE DİZ", 26, Vector2.zero, Vector2.one, TextAnchor.MiddleCenter);
+        rbText.color = new Color(0.12f, 0.1f, 0.05f, 1f);
+        rbText.fontStyle = FontStyle.Bold;
+        ctrl.randomButton = randomBtn;
 
-        const float hStep = 0.056f;   // kartlar hafif binen yelpaze (elde tutma görünümü)
+        // Oyuncunun eli: altta, hafif binen yelpaze (elde tutma görünümü)
+        const float hStep = 0.056f;
         for (int i = 0; i < 5; i++)
         {
             float t = i - 2;
             float x0 = centerX + t * hStep - cardW * 0.5f;
             float yOff = -t * t * 0.0075f;
-            var card = Panel(root, $"Card_{i}", new Vector2(x0, 0.165f + yOff), new Vector2(x0 + cardW, 0.165f + cardH + yOff), Color.white);
+            var card = Panel(root, $"Card_{i}", new Vector2(x0, 0.04f + yOff), new Vector2(x0 + cardW, 0.04f + cardH + yOff), Color.white);
             card.localRotation = Quaternion.Euler(0f, 0f, -t * 5f);
             card.gameObject.AddComponent<CanvasGroup>();
             var drag = card.gameObject.AddComponent<CardDragDrop>();
@@ -101,32 +161,47 @@ public static class AutoSceneBuilder
             ctrl.handCards[i] = drag;
         }
 
-        ctrl.deckPile = BuildDeck(root, cardW, cardH);
+        // Durum mesajı: ekranın ortasına animasyonla gelir (zar sonucu, gol, top kaybı vb.)
+        var banner = Panel(root, "StatusBanner", new Vector2(0.27f, 0.36f), new Vector2(0.73f, 0.64f), new Color(0.04f, 0.05f, 0.08f, 0.92f));
+        banner.GetComponent<Image>().raycastTarget = false;
+        var bannerOutline = banner.gameObject.AddComponent<Outline>();
+        bannerOutline.effectColor = new Color(1f, 0.85f, 0.3f, 0.9f);
+        bannerOutline.effectDistance = new Vector2(3f, -3f);
+        var bannerGroup = banner.gameObject.AddComponent<CanvasGroup>();
+        bannerGroup.alpha = 0f;
+        bannerGroup.blocksRaycasts = false;
+        bannerGroup.interactable = false;
+        ctrl.statusBanner = bannerGroup;
+        ctrl.resultText = Label(banner, "ResultText", "", 40, new Vector2(0.04f, 0.06f), new Vector2(0.96f, 0.94f), TextAnchor.MiddleCenter);
 
-        var dicePanel = Panel(root, "DicePanel", new Vector2(0.76f, 0.08f), new Vector2(0.98f, 0.92f), new Color(0.08f, 0.08f, 0.12f, 0.95f));
-
-        // Zar alanının üstündeki boşluk (ekranda x 0.77-0.97, y 0.60-0.828): maç takip sistemi, aynı sahnede.
-        var trackerRt = Panel(root, "MatchTracker", new Vector2(0.77f, 0.60f), new Vector2(0.97f, 0.828f), Color.clear);
-        trackerRt.GetComponent<Image>().raycastTarget = false;
-        trackerRt.gameObject.AddComponent<MatchTracker>().Build();
-        var area = Panel(dicePanel, "DiceArea", new Vector2(0.05f, 0.2f), new Vector2(0.95f, 0.60f), new Color(0.12f, 0.2f, 0.14f, 1f));
+        // Zar: bütün ekran fırlatma alanı. Zar overlay çekilince ortada belirir; ekranın her yerinden sürükleyip atılır.
+        var area = Panel(root, "DiceArea", Vector2.zero, Vector2.one, Color.clear);
+        area.GetComponent<Image>().raycastTarget = false;
+        var zone = Panel(area, "ThrowZone", Vector2.zero, Vector2.one, Color.clear);
+        var zoneGroup = zone.gameObject.AddComponent<CanvasGroup>();
+        zoneGroup.blocksRaycasts = false;
+        var throwZone = zone.gameObject.AddComponent<DiceThrowZone>();
 
         var diceRt = Panel(area, "Dice", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Color.white);
-        diceRt.sizeDelta = new Vector2(130f, 130f);
+        diceRt.sizeDelta = new Vector2(150f, 150f);
         diceRt.anchoredPosition = Vector2.zero;
-        var dt = Label(diceRt, "DiceValue", "-", 44, Vector2.zero, Vector2.one, TextAnchor.MiddleCenter);
+        var diceGroup = diceRt.gameObject.AddComponent<CanvasGroup>();
+        diceGroup.alpha = 0f;
+        diceGroup.blocksRaycasts = false;
+        var dt = Label(diceRt, "DiceValue", "-", 50, Vector2.zero, Vector2.one, TextAnchor.MiddleCenter);
         dt.color = new Color(0.1f, 0.1f, 0.2f, 1f);
         dt.fontStyle = FontStyle.Bold;
         var dice = diceRt.gameObject.AddComponent<ThrowableDice2D>();
         dice.area = area;
         dice.valueText = dt;
         dice.manager = manager;
+        throwZone.dice = dice;
         ctrl.dice = dice;
+        ctrl.diceGroup = diceGroup;
+        ctrl.throwZone = zoneGroup;
 
-        var warn = Label(dicePanel, "WarningText", "Tüm slotlara kart yerleştirin!", 26, new Vector2(0.05f, 0.03f), new Vector2(0.95f, 0.19f), TextAnchor.MiddleCenter);
-        warn.color = new Color(1f, 0.35f, 0.3f, 1f);
-        warn.fontStyle = FontStyle.Bold;
-        ctrl.warningText = warn;
+        // Sol altta bilgi ikonu (deste) ve görünmez kart dağıtma noktası; fırlatma alanının üstünde kalsın
+        ctrl.deckPile = BuildDeck(root);
 
         EditorUtility.SetDirty(ctrl);
         Selection.activeGameObject = gameRoot;
@@ -138,23 +213,27 @@ public static class AutoSceneBuilder
         EditorBuildSettings.scenes = scenesList.ToArray();
     }
 
-    static RectTransform BuildDeck(RectTransform root, float cardW, float cardH)
+    static RectTransform BuildDeck(RectTransform root)
     {
-        // Kenardaki deste: üst üste dizili 4 kart arkası; en üstteki tıklanabilir.
-        const float dx = 0.03f, dy = 0.50f;
-        const int layers = 4;
-        RectTransform top = null;
-        for (int k = 0; k < layers; k++)
-        {
-            float x0 = dx + k * 0.0016f, y0 = dy + k * 0.004f;
-            var layer = Panel(root, k == layers - 1 ? "DeckPile" : $"DeckLayer_{k}", new Vector2(x0, y0), new Vector2(x0 + cardW, y0 + cardH), Color.white);
-            BuildCardFace(layer, 0.75f).ShowBack();
-            top = layer;
-        }
+        // Kart dağıtma efektinin çıkış noktası: ekranın altı (görünmez)
+        var source = Panel(root, "DealSource", new Vector2(0.5f, -0.25f), new Vector2(0.5f, -0.25f), Color.clear);
+        source.GetComponent<Image>().raycastTarget = false;
 
-        var pileBtn = top.gameObject.AddComponent<Button>();
-        pileBtn.transition = Selectable.Transition.None;
-        pileBtn.targetGraphic = top.GetComponent<Image>();
+        // Sol altta bilgi ikonu: tıklayınca destedeki kartlar gösterilir
+        var info = Panel(root, "InfoButton", Vector2.zero, Vector2.zero, new Color(0.12f, 0.2f, 0.4f, 0.95f));
+        info.pivot = Vector2.zero;
+        info.sizeDelta = new Vector2(84f, 84f);
+        info.anchoredPosition = new Vector2(24f, 24f);
+        var infoImg = info.GetComponent<Image>();
+        infoImg.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
+        var ring = info.gameObject.AddComponent<Outline>();
+        ring.effectColor = new Color(1f, 1f, 1f, 0.85f);
+        ring.effectDistance = new Vector2(2.5f, -2.5f);
+        var icon = Label(info, "Icon", "i", 54, Vector2.zero, Vector2.one, TextAnchor.MiddleCenter);
+        icon.fontStyle = FontStyle.Bold;
+
+        var pileBtn = info.gameObject.AddComponent<Button>();
+        pileBtn.targetGraphic = infoImg;
 
         // Tam ekran overlay: deste içeriği burada animasyonlu açılır
         var overlay = Panel(root, "DeckOverlay", Vector2.zero, Vector2.one, new Color(0f, 0f, 0f, 0.8f));
@@ -169,7 +248,7 @@ public static class AutoSceneBuilder
         deckUi.pileButton = pileBtn;
         deckUi.overlayButton = overlayBtn;
         deckUi.overlayGroup = group;
-        int showCount = CardLibrary.CreateDeck().Count;
+        int showCount = CardLibrary.CreateDeck().Count + CardLibrary.CreateSetPieces().Count;   // deste + duran top kartları
         deckUi.showcaseViews = new CardView[showCount];
         for (int i = 0; i < showCount; i++)
         {
@@ -181,7 +260,7 @@ public static class AutoSceneBuilder
         }
         overlay.gameObject.SetActive(false);
         EditorUtility.SetDirty(deckUi);
-        return top;
+        return source;
     }
 
     static CardView BuildCardFace(RectTransform card, float fs)
