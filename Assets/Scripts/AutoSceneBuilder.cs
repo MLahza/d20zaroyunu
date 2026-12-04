@@ -57,7 +57,7 @@ public static class AutoSceneBuilder
 
         // ---- Düzen: ortada geniş mini saha, üstte rakibin eli, altta oyuncunun eli, sağda olay yazıları ----
         // Stadyum: tribün, çim kenar ve reklam panoları (her şeyin arkasında)
-        Vector2 pitchMin = new Vector2(0.16f, 0.215f), pitchMax = new Vector2(0.84f, 0.84f);
+        Vector2 pitchMin = new Vector2(0.16f, 0.215f), pitchMax = new Vector2(0.84f, 0.775f);   // üstünde skor tabelası
         var stadiumRt = Panel(root, "Stadium", Vector2.zero, Vector2.one, Color.clear);
         stadiumRt.GetComponent<Image>().raycastTarget = false;
         var stadium = stadiumRt.gameObject.AddComponent<StadiumView>();
@@ -68,11 +68,8 @@ public static class AutoSceneBuilder
         // Mini saha (maç takibi): ekrana ortalı ve geniş
         var trackerRt = Panel(root, "MatchTracker", pitchMin, pitchMax, Color.clear);
         trackerRt.GetComponent<Image>().raycastTarget = false;
-        // Skor tablosu: sağ üst köşe
-        var scoreRt = Panel(root, "ScoreBoard", new Vector2(0.80f, 0.915f), new Vector2(0.99f, 0.99f), Color.clear);
-        scoreRt.GetComponent<Image>().raycastTarget = false;
         var tracker = trackerRt.gameObject.AddComponent<MatchTracker>();
-        tracker.scoreAnchor = scoreRt;
+        tracker.showScore = false;   // skor ve süre sahanın üstündeki tabelada (ScoreBoardUI)
         tracker.Build();
 
         ctrl.possessionText = Label(root, "PossessionText", "SIRA", 40, new Vector2(0.015f, 0.925f), new Vector2(0.3f, 0.995f), TextAnchor.MiddleLeft);
@@ -105,15 +102,15 @@ public static class AutoSceneBuilder
         }
 
         // Hamle overlay'i: sırası gelen tarafın slotları ekrana ortalı açılır, kartlar dizilince aşağı çekilir
-        const float ovMinX = 0.12f, ovMaxX = 0.88f, ovMinY = 0.215f, ovMaxY = 0.845f;
+        const float ovMinX = 0.12f, ovMaxX = 0.88f, ovMinY = 0.215f, ovMaxY = 0.775f;   // üstte skor tabelası görünür kalır
         var overlayRt = Panel(root, "SlotOverlay", new Vector2(ovMinX, ovMinY), new Vector2(ovMaxX, ovMaxY), new Color(0.03f, 0.07f, 0.05f, 0.85f));
         overlayRt.gameObject.AddComponent<CanvasGroup>();
         ctrl.slotOverlay = overlayRt;
-        ctrl.overlayTitle = Label(overlayRt, "OverlayTitle", "KARTLARINI YERLEŞTİR", 40, new Vector2(0f, 0.885f), new Vector2(1f, 0.99f), TextAnchor.MiddleCenter);
+        ctrl.overlayTitle = Label(overlayRt, "OverlayTitle", "KARTLARINI YERLEŞTİR", 40, new Vector2(0f, 0.87f), new Vector2(1f, 0.99f), TextAnchor.MiddleCenter);
         ctrl.overlayTitle.fontStyle = FontStyle.Bold;
 
         string[] ranges = { "0-4", "5-9", "10-13", "14-17", "18-20" };
-        const float slotMinY = 0.30f, slotMaxY = 0.765f;   // ekran oranı: büyük slotlar, kartlar okunaklı
+        const float slotMinY = 0.295f, slotMaxY = 0.705f;   // ekran oranı: büyük slotlar, kartlar okunaklı
         const float bigColW = 0.125f, bigStep = 0.145f;
         for (int i = 0; i < 5; i++)
         {
@@ -145,6 +142,20 @@ public static class AutoSceneBuilder
         rbText.color = new Color(0.12f, 0.1f, 0.05f, 1f);
         rbText.fontStyle = FontStyle.Bold;
         ctrl.randomButton = randomBtn;
+
+        // ONAYLA: slotlar dolunca RASTGELE DİZ'in yerinde görünür, basılınca zara geçilir
+        var cb = Panel(overlayRt, "ConfirmButton", new Vector2(0.4f, 0.02f), new Vector2(0.6f, 0.115f), new Color(0.3f, 0.85f, 0.4f, 1f));
+        var confirmBtn = cb.gameObject.AddComponent<Button>();
+        confirmBtn.targetGraphic = cb.GetComponent<Image>();
+        var cbText = Label(cb, "Text", "ONAYLA", 26, Vector2.zero, Vector2.one, TextAnchor.MiddleCenter);
+        cbText.color = new Color(0.05f, 0.15f, 0.07f, 1f);
+        cbText.fontStyle = FontStyle.Bold;
+        ctrl.confirmButton = confirmBtn;
+
+        // Skor tabelası: sahanın üstünde ortalı; ev sahibi | skor - süre - skor | rakip. Overlay'in üstünde kalır.
+        var boardRt = Panel(root, "ScoreBoard", new Vector2(0.27f, 0.782f), new Vector2(0.73f, 0.845f), Color.clear);
+        boardRt.GetComponent<Image>().raycastTarget = false;
+        boardRt.gameObject.AddComponent<ScoreBoardUI>().Build();
 
         // Oyuncunun eli: altta, hafif binen yelpaze (elde tutma görünümü)
         const float hStep = 0.056f;

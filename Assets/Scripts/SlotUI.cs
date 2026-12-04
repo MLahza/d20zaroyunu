@@ -25,7 +25,22 @@ public class SlotUI : MonoBehaviour, IDropHandler
     public void OnDrop(PointerEventData eventData)
     {
         if (eventData.pointerDrag == null) return;
-        PlaceCard(eventData.pointerDrag.GetComponent<CardDragDrop>());
+        var card = eventData.pointerDrag.GetComponent<CardDragDrop>();
+        if (card == null || card.Data == null) return;
+
+        // Dolu slota bırakıldı: kartlar yer değiştirir. Sürüklenen kart başka slottan geldiyse
+        // buradaki kart o slota kayar; elden geldiyse buradaki kart ele döner.
+        if (Occupant != null && Occupant != card)
+        {
+            var other = Occupant;
+            var origin = card.OriginSlot;
+            Release(other);
+            if (!PlaceCard(card)) { PlaceCard(other); return; }
+            if (origin != null && origin != this && origin.Occupant == null && origin.PlaceCard(other)) return;
+            other.ResetToHome();
+            return;
+        }
+        PlaceCard(card);
     }
 
     // Sürükle-bırak ve "Rastgele Diz" ikisi de buradan yerleştirir.

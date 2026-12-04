@@ -1,5 +1,92 @@
 # CHANGELOG
 
+## 2026-12-04 — Zar Sonucu Ortada Büyütülür
+
+### Eklendi
+- `ThrowableDice2D.Present(zoom, süre)` / `EndPresent()`: Zar durunca ekranın ortasına kayıp büyür (hafif taşıp oturan geçiş). Gösterim sırasında fizik takibi durur, yüzün öne dönme animasyonu sürer.
+- `DraftUIController.ShowDiceResult()`: Yüz öne döndükten sonra (0.3 sn) zar 0.4 sn'de 2.4 kat büyüyerek ortaya gelir, 2 sn ekranda kalır, 0.25 sn'de solup kaybolur; ardından sonuç mesajı gelir.
+
+### Düzeltildi
+- `ThrowableDice2D.SetLocked`: Sonuç gösterilirken zar gri (kilitli) tonda karartılmaz; sayı okunaklı kalır.
+
+### Kaldırıldı
+- `DraftUIController.DiceShowPause` (yerine `DiceSnapWait`, `DiceZoom`, `DiceZoomTime`, `DiceResultHold`, `DiceFadeTime`).
+
+## 2026-12-04 — 3B Futbol Topu Zar
+
+### Eklendi
+- `D20Ball3D.cs`: Zarın yeni görüntüsü. İkosahedron (D20) her karede döndürülüp UI mesh'i olarak çizilir: arka yüzler gizlenir, ışığa göre gölgelenir, hafif perspektif. Futbol topu deseni: her yüzün köşe üçgenleri siyah (köşelerde siyah beşgenler), ortası beyaz altıgen, gri dikiş çizgileri.
+
+### Güncellendi
+- `ThrowableDice2D.cs`: Düz D20 sprite yerine `D20Ball3D` (zarın Image'ı görünmez, sadece tıklama için). Zar fırlatılınca ve sürüklenirken hız yönünde 3B yuvarlanır, fiziğin açısal hızı kadar kendi ekseninde de döner; kutu artık 2B dönmez. Yuvarlanırken sayı görünmez; durunca en öndeki yüz 0.3 sn'de tam öne döner ve sonuç o yüzün beyaz altıgeninde siyah yazılır. Kilitliyken top gri tonlu.
+
+### Not
+- `D20Sprite.cs` artık kullanılmıyor.
+
+## 2026-12-04 — Zar Sadece Üzerinden Tutulur
+
+### Güncellendi
+- `DiceThrowZone.cs`: Boş bir yere basmak zarı oraya çekmez; zar yalnızca üzerine basılınca tutulur. Tutulduktan sonra parmak zarın dışına çıksa da sürükleme ve bırakma zara iletilir.
+- `DraftUIController.cs`: Zar ipucu "ZARI AT! Zarı tut, sürükleyip bırak".
+
+## 2026-12-04 — Skor Tabelası ve Maç Süresi
+
+### Eklendi
+- `ScoreBoardUI.cs`: Takip sahasının üstünde ortalı skor tabelası. Solda mavi "SEN", ortada skor ve süre ("0  05:00  0"), sağda kırmızı "RAKİP". Gümüş çerçeve, degrade paneller, aşağı daralan orta panel; dokular koddan üretilir. Son 30 saniyede süre kırmızı yanıp söner. Takım adları `homeName` / `awayName`.
+- `MatchTurnManager.cs`: Maç saati (`MatchDuration` = 300 sn, `TimeLeft`, `ClockRunning`, `TimeUp`, `OnTimeUp`) ve skor (`ScorePlayer`, `ScoreOpponent`).
+- `DraftUIController.EndMatch()`: Süre dolunca oynanan hamle tamamlanır, ardından "MAÇ BİTTİ" mesajı (skor + KAZANDIN / KAYBETTİN / BERABERE). X ile kapatılınca sahne yeniden yüklenir, yeni maç başlar.
+
+### Güncellendi
+- `DraftUIController`: Sonuç mesajı X ile kapatılmayı beklerken maç saati durur.
+- `MatchTracker.cs`: `showScore` (false: kendi skor çubuğunu kurmaz, saha tüm paneli kaplar).
+- `AutoSceneBuilder.cs`: Sağ üstteki eski skor kutusu kaldırıldı. Saha ve slot overlay'i üstten 0.775'e indi; skor tabelası 0.782–0.845 arasında, overlay'in üstünde (kart dizerken de süre görünür). Slotlar 0.295–0.705.
+
+### Not
+- **Tools > Setup Full Game Scene** yeniden çalıştırılmalı (bu oturumda çalıştırıldı).
+
+## 2026-12-04 — Slotlar Arası Kart Değişimi, Kapatılabilir Sonuç Mesajı
+
+### Eklendi
+- `SlotUI.OnDrop`: Dolu slota kart bırakılınca kartlar yer değiştirir. Sürüklenen kart başka slottan geldiyse buradaki kart o slota kayar; elden geldiyse buradaki kart ele döner.
+- `CardDragDrop.OriginSlot`: Sürükleme başladığında kartın bulunduğu slot.
+- `DraftUIController`: Durum mesajının sağ üst köşesinde kırmızı **X** butonu (`BannerClose`, yoksa çalışma anında üretilir). Zar sonrası mesaj otomatik geçmez; X'e basılınca kapanır ve oyun devam eder (rakip sırasında da).
+
+### Güncellendi
+- `DraftUIController`: Durum mesajı katmanına `GraphicRaycaster` eklenir (X tıklanabilsin diye).
+
+## 2026-12-04 — Onayla Butonu
+
+### Eklendi
+- `DraftUIController.cs`: `confirmButton` ve `ConfirmPlacement()`. Slotlar dolunca zara otomatik geçilmez; "RASTGELE DİZ" yerine yeşil "ONAYLA" butonu çıkar. Oyuncu basana kadar kartları slotlar arasında değiştirebilir. Uyarı: "Dizilim hazır, ONAYLA'ya bas".
+- `DraftUIController.CreateConfirmButton()`: Sahnede `ConfirmButton` yoksa "RASTGELE DİZ" butonundan kopyalanarak üretilir.
+- `AutoSceneBuilder.cs`: Overlay'e `ConfirmButton` eklenir.
+
+### Not
+- **Tools > Setup Full Game Scene** yeniden çalıştırılmalı (çalıştırılmasa da buton çalışma anında üretilir).
+
+## 2026-12-04 — Serbest Vuruşta Pas Seçenekleri
+
+### Eklendi
+- `CardLibrary.cs`: Duran top kartları "Kısa Serbest Vuruş" (yakındaki oyuncuya pas) ve "Serbest Vuruş Pası" (kanattaki oyuncuya pas).
+- `CardRules.cs`: İki kartın kuralları; top yerde kalır, bölge değişmez, kulvar kayar ya da kanada geçer.
+- `CardArt.cs`: İki kartın çizimleri.
+
+### Güncellendi
+- `CardRules.cs`: "Serbest Vuruş" (doğrudan şut) ağırlığı 3 → 2. Serbest vuruş elinde artık genelde 1 şut, 1 orta, 2-3 pas kartı olur.
+
+## 2026-12-04 — Baskı (Pres) Sistemi
+
+### Eklendi
+- `CardRules.cs`: `PlayState.passStreak` (rakip yarı sahada art arda pas sayısı) ve `InOpponentHalf`. Top kendi yarına dönerse baskı sıfırlanır.
+- `CardRules.DealHand`: Baskı 3+ → 2 risk kartı, 5+ → 3 risk kartı; olumsuz kart ihtimali her pasla +%10 (en fazla %95).
+- `CardLibrary.cs`: Baskı kartları "Araya Girme" (Turnover) ve "Top Kapma" (CounterAttack); ağırlıkları `passStreak` ile artar, baskı yoksa ele gelmez.
+- `CardArt.cs`: İki yeni kartın çizimleri.
+
+### Güncellendi
+- `CardRules.NegativeWeight`: "Kötü Kontrol" baskı altında sıklaşır.
+- `MatchTracker.cs`: Durum satırında renkli "BASKI n" göstergesi.
+- `MatchTurnManager.cs`: Baskı 3 ve 5'te maç olayı mesajı.
+
 ## 2026-11-23 — 9 Kartlık Deste
 
 ### Güncellendi

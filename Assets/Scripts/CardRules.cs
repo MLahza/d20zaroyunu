@@ -15,6 +15,7 @@ public struct PlayState
     public BallHeight ball;
     public SetPiece setPiece;
     public string lastCard;   // bir önceki başarılı kart (ofsayt riski vb. için)
+    public int passStreak;    // rakip yarı sahada art arda oynanan pas sayısı: savunmanın baskısı (pres)
 
     // Santra: maç başı ve golden sonra, orta sahadan
     public static PlayState Kickoff => new PlayState { zone = Zone.Midfield, lane = Lane.Center, ball = BallHeight.Ground };
@@ -22,6 +23,7 @@ public struct PlayState
     public static PlayState GoalKick => new PlayState { zone = Zone.OwnHalf, lane = Lane.Center, ball = BallHeight.Ground };
 
     public bool OnWing => lane != Lane.Center;
+    public bool InOpponentHalf => zone >= Zone.FinalThird;
 
     public string Describe()
     {
@@ -127,7 +129,12 @@ public static class CardRules
             apply = s => With(s, Zone.Box, Lane.Center, BallHeight.Air) },
         ["Kısa Korner"] = new Rule { setPiece = SetPiece.Corner, balls = AnyBall, weight = 2,
             apply = s => With(s, Zone.FinalThird, s.lane, BallHeight.Ground) },
-        ["Serbest Vuruş"] = new Rule { setPiece = SetPiece.FreeKick, balls = AnyBall, shot = true, xg = 0.14f, weight = 3 },
+        ["Serbest Vuruş"] = new Rule { setPiece = SetPiece.FreeKick, balls = AnyBall, shot = true, xg = 0.14f, weight = 2 },
+        // serbest vuruş her zaman şut değil: kısa pas ya da kanada pasla da kullanılır
+        ["Kısa Serbest Vuruş"] = new Rule { setPiece = SetPiece.FreeKick, balls = AnyBall, weight = 4,
+            apply = s => With(s, s.zone, Drift(s.lane), BallHeight.Ground) },
+        ["Serbest Vuruş Pası"] = new Rule { setPiece = SetPiece.FreeKick, balls = AnyBall, weight = 3,
+            apply = s => With(s, s.zone, s.OnWing ? s.lane : RandomWing(), BallHeight.Ground) },
         ["Serbest Vuruş Ortası"] = new Rule { setPiece = SetPiece.FreeKick, balls = AnyBall, weight = 4,
             apply = s => With(s, Zone.Box, Lane.Center, BallHeight.Air) },
         ["Penaltı"] = new Rule { setPiece = SetPiece.Penalty, balls = AnyBall, shot = true, xg = 0.76f, weight = 1 },
@@ -163,6 +170,8 @@ public static class CardRules
         else next.zone = Up(s.zone);
         next.setPiece = SetPiece.None;
         next.lastCard = card.cardName;
+        // Pres: rakip yarı sahada her pas savunmanın baskısını artırır; top kendi yarına dönerse baskı kırılır
+        next.passStreak = s.InOpponentHalf && next.InOpponentHalf ? s.passStreak + 1 : 0;
         return next;
     }
 
@@ -217,11 +226,14 @@ public static class CardRules
         switch (c.cardName)
         {
             case "Ofsayt": return IsForward(s.lastCard) ? 4f : 0f;                 // sadece ileri pastan sonra
-            case "Kötü Kontrol": return s.ball == BallHeight.Air ? 4f : 1f;         // havadan gelen top zor kontrol edilir
+            case "Kötü Kontrol": return (s.ball == BallHeight.Air ? 4f : 1f) + s.passStreak * 0.3f;   // havadan gelen top zor kontrol edilir; baskı altında da
             case "Faul": return s.zone == Zone.Midfield ? 3f : 1.5f;                // orta saha mücadelesi
             case "Sarı Kart": return s.zone == Zone.Midfield ? 2f : 1f;
             case "Kırmızı Kart": return 0.3f;                                        // çok nadir
             case "Sakatlık": return 0.5f;
+            // Baskı kartları: sadece rakip yarı sahada pas dönerken gelir, her pasla sıklaşır
+            case "Araya Girme": return s.passStreak * 1.3f;
+            case "Top Kapma": return s.passStreak * 0.9f;
             default: return 1f;
         }
     }
@@ -229,6 +241,8 @@ public static class CardRules
     // ----- El dağıtımı -----
     // Normal oyun: 3 uyumlu + 1 güvenli + 1 risk. Duran top: sadece o duran topun kartları.
     const float RiskIsNegativeChance = 0.6f;
+    public const int PressureHigh = 3;   // bu kadar pastan sonra rakip baskıyı artırır (2 risk kartı)
+    public const int PressureMax = 5;    // yoğun pres (3 risk kartı)
 
     public static List<CardData> DealHand(List<CardData> deck, List<CardData> setPieces, PlayState s, int size)
     {
@@ -248,8 +262,14 @@ public static class CardRules
         var negatives = deck.FindAll(c => c.isNegative);
         var incompatible = deck.FindAll(c => !c.isNegative && !Fits(c, s));
 
-        // 3 uyumlu kart: önce hücumu ilerleten farklı kartlar, yetmezse diğer uyumlu kartlar (tekrar etmeden)
-        for (int i = 0; i < 3 && compatible.Count > 0; i++)
+        // Baskı (pres): rakip yarı sahada pas döndükçe ele daha çok risk kartı gelir
+        int pressure = s.passStreak;
+        int riskCount = 1 + (pressure >= PressureHigh ? 1 : 0) + (pressure >= PressureMax ? 1 : 0);   // 1, 2, 3
+        int compatCount = 4 - riskCount;                                                                // 3, 2, 1
+        float negChance = Mathf.Min(0.95f, RiskIsNegativeChance + 0.1f * pressure);
+
+        // uyumlu kartlar: önce hücumu ilerleten farklı kartlar, yetmezse diğer uyumlu kartlar (tekrar etmeden)
+        for (int i = 0; i < compatCount && compatible.Count > 0; i++)
         {
             var pick = PickFrom(attacking, Weight, hand) ?? PickWeighted(compatible, Weight, hand);
             hand.Add(pick);
@@ -259,11 +279,14 @@ public static class CardRules
         if (safe.Count > 0) hand.Add(PickWeighted(safe, Weight, hand));
         else if (compatible.Count > 0) hand.Add(PickWeighted(compatible, Weight, hand));
 
-        // 1 risk kartı: bağlama uygun olumsuz kart ya da duruma uymayan bir kart
-        CardData risk = null;
-        if (Random.value < RiskIsNegativeChance) risk = PickWeighted(negatives, c => NegativeWeight(c, s), hand);
-        if (risk == null && incompatible.Count > 0) risk = PickWeighted(incompatible, Weight, hand);
-        if (risk != null) hand.Add(risk);
+        // risk kartları: bağlama uygun olumsuz kart ya da duruma uymayan bir kart
+        for (int i = 0; i < riskCount; i++)
+        {
+            CardData risk = null;
+            if (Random.value < negChance) risk = PickWeighted(negatives, c => NegativeWeight(c, s), hand);
+            if (risk == null && incompatible.Count > 0) risk = PickWeighted(incompatible, Weight, hand);
+            if (risk != null) hand.Add(risk);
+        }
 
         // eksik kalırsa (çok dar durumlarda) uyumlu kartlarla tamamla
         while (hand.Count < size && compatible.Count > 0) hand.Add(PickWeighted(compatible, Weight, null));

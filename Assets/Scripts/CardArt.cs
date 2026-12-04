@@ -193,6 +193,23 @@ public static class CardArt
                 p.Mate(.46f, .60f); p.Mate(.24f, .40f);
                 p.Ball(.61f, .69f);
                 break;
+            case "Araya Girme":
+                p.Ground(.30f, .48f, .70f, .64f);
+                p.Counter(.50f, .60f, .42f, .16f);
+                p.Foe(.50f, .58f); p.Foe(.62f, .78f); p.Foe(.34f, .74f);
+                p.Mate(.30f, .48f); p.Mate(.70f, .64f);
+                p.XMark(.56f, .70f);
+                p.Ball(.53f, .57f);
+                break;
+            case "Top Kapma":
+                p.Run(.30f, .78f, .46f, .64f);
+                p.Run(.72f, .80f, .56f, .66f);
+                p.Run(.52f, .92f, .51f, .72f);
+                p.Counter(.51f, .55f, .44f, .12f);
+                p.Foe(.46f, .64f); p.Foe(.56f, .66f); p.Foe(.51f, .72f);
+                p.Mate(.51f, .58f);
+                p.Ball(.47f, .55f);
+                break;
             case "Sakatlık":
                 p.Foe(.40f, .70f); p.Foe(.74f, .62f);
                 p.Mate(.52f, .52f);
@@ -227,6 +244,18 @@ public static class CardArt
                 p.Foe(.32f, .70f); p.Foe(.36f, .72f); p.Foe(.48f, .84f); p.Keeper(.50f, .94f);
                 p.Mate(.24f, .52f); p.Mate(.56f, .86f);
                 p.Ball(.24f, .58f);
+                break;
+            case "Kısa Serbest Vuruş":
+                p.Ground(.46f, .58f, .62f, .56f);
+                p.Foe(.46f, .74f); p.Foe(.51f, .745f); p.Foe(.56f, .75f); p.Keeper(.48f, .93f);
+                p.Mate(.44f, .52f); p.Mate(.62f, .56f);
+                p.Ball(.46f, .58f);
+                break;
+            case "Serbest Vuruş Pası":
+                p.Ground(.46f, .58f, .86f, .70f);
+                p.Foe(.46f, .74f); p.Foe(.51f, .745f); p.Foe(.56f, .75f); p.Keeper(.48f, .93f);
+                p.Mate(.44f, .52f); p.Mate(.86f, .70f);
+                p.Ball(.46f, .58f);
                 break;
             case "Penaltı":
                 p.Shot(.50f, .80f, .44f, .985f);

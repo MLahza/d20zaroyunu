@@ -47,6 +47,7 @@ public class MatchTracker : MonoBehaviour
 
     // Verilirse skor tablosu bu alanda kurulur (ör. ekranın sağ üst köşesi) ve saha tüm paneli kaplar.
     public RectTransform scoreAnchor;
+    public bool showScore = true;   // false: skoru üstteki ScoreBoardUI gösterir, saha tüm paneli kaplar
 
     void Awake() => Build();
 
@@ -75,13 +76,17 @@ public class MatchTracker : MonoBehaviour
 
     void BuildUI()
     {
-        bool external = scoreAnchor != null;
-        var scoreBar = external
-            ? MakeRect(scoreAnchor, "ScoreBar", Vector2.zero, Vector2.one, new Color(0.08f, 0.08f, 0.12f, 0.95f))
-            : MakeRect(transform, "ScoreBar", ScoreMin, ScoreMax, new Color(0.08f, 0.08f, 0.12f, 0.95f));
-        scoreText = MakeText(scoreBar, "Score", external ? 34 : 26, Vector2.zero, Vector2.one, TextAnchor.MiddleCenter);
-        scoreText.supportRichText = true;
-        scoreText.fontStyle = FontStyle.Bold;
+        bool external = scoreAnchor != null || !showScore;
+        scoreText = null;
+        if (showScore)
+        {
+            var scoreBar = scoreAnchor != null
+                ? MakeRect(scoreAnchor, "ScoreBar", Vector2.zero, Vector2.one, new Color(0.08f, 0.08f, 0.12f, 0.95f))
+                : MakeRect(transform, "ScoreBar", ScoreMin, ScoreMax, new Color(0.08f, 0.08f, 0.12f, 0.95f));
+            scoreText = MakeText(scoreBar, "Score", scoreAnchor != null ? 34 : 26, Vector2.zero, Vector2.one, TextAnchor.MiddleCenter);
+            scoreText.supportRichText = true;
+            scoreText.fontStyle = FontStyle.Bold;
+        }
 
         // Çim: açık yeşil dikey şeritler
         pitch = MakeRect(transform, "Pitch", PitchMin, external ? Vector2.one : PitchMax, Color.white);
@@ -241,7 +246,13 @@ public class MatchTracker : MonoBehaviour
         string l = s.lane == Lane.Left ? "SOL" : s.lane == Lane.Right ? "SAĞ" : "MERKEZ";
         if (s.setPiece != SetPiece.None) return $"{z} · {PlayState.SetPieceName(s.setPiece).ToUpper(new System.Globalization.CultureInfo("tr-TR"))}";
         string b = s.ball == BallHeight.Air ? " · HAVADA" : s.ball == BallHeight.OneOnOne ? " · BİRE BİR" : "";
-        return $"{z} · {l}{b}";
+        string p = "";
+        if (s.passStreak > 0)
+        {
+            string col = s.passStreak >= CardRules.PressureMax ? "#FF6A5A" : s.passStreak >= CardRules.PressureHigh ? "#FFB347" : "#FFE27A";
+            p = $"   <color={col}>BASKI {s.passStreak}</color>";
+        }
+        return $"{z} · {l}{b}{p}";
     }
 
     void OnGoal()
@@ -254,6 +265,7 @@ public class MatchTracker : MonoBehaviour
 
     void RefreshScore()
     {
+        if (scoreText == null) return;
         scoreText.text = "<color=#5aa0ff>SEN</color>  " + scoreHome + " - " + scoreAway + "  <color=#ff6a5a>RAKİP</color>";
     }
 

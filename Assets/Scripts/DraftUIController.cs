@@ -21,6 +21,7 @@ public class DraftUIController : MonoBehaviour
     public RectTransform slotOverlay;   // slotların bulunduğu ortadaki overlay
     public Text overlayTitle;
     public Button randomButton;
+    public Button confirmButton;        // kartlar dizilince zara geçmek için onay
     public CanvasGroup diceGroup;       // zarın görünürlüğü
     public CanvasGroup throwZone;       // tam ekran fırlatma alanı
     public CanvasGroup statusBanner;    // ekranın ortasına animasyonla gelen durum mesajı
@@ -28,6 +29,9 @@ public class DraftUIController : MonoBehaviour
     enum Phase { Placing, Rolling, Result }
 
     MatchTurnManager manager;
+    Button bannerClose;   // durum mesajının sağ üst köşesindeki X
+    bool bannerClosed;
+    bool matchOver;
     List<CardData> deck;
     Coroutine flowRoutine;
     CanvasGroup overlayGroup;
@@ -36,7 +40,11 @@ public class DraftUIController : MonoBehaviour
 
     // Tempo (saniye)
     const float ResultPause = 1.0f;     // mesajdan sonra sonuç slotu overlay'de görünür kalır
-    const float DiceShowPause = 0.6f;   // zar durduktan sonra değeri görünsün
+    const float DiceSnapWait = 0.3f;    // zar durunca yüzün öne dönmesi
+    const float DiceZoom = 2.4f;        // sonuç gösteriminde zar bu kadar büyür
+    const float DiceZoomTime = 0.4f;
+    const float DiceResultHold = 2f;    // büyütülmüş zar ekranda kalma süresi
+    const float DiceFadeTime = 0.25f;
     const float BannerHold = 1.7f;      // durum mesajı ekranda kalma süresi (golde daha uzun)
     const float OverlaySlide = 0.5f;    // overlay kayma süresi
     const float FilledPause = 0.5f;     // son kart konduktan sonra, overlay çekilmeden önce
@@ -72,7 +80,13 @@ public class DraftUIController : MonoBehaviour
 
         // Sıralama katmanları: zar her zaman en üstte (kartların, mesajın ve overlay'in üstünde), mesaj onun altında
         EnsureLayer(dice.gameObject, 50, true);
-        if (statusBanner != null) EnsureLayer(statusBanner.gameObject, 45, false);
+        if (statusBanner != null)
+        {
+            EnsureLayer(statusBanner.gameObject, 45, true);   // X butonu tıklansın diye raycaster gerekir
+            bannerClose = EnsureBannerClose();
+            bannerClose.onClick.AddListener(() => bannerClosed = true);
+            bannerClose.gameObject.SetActive(false);
+        }
 
         dice.OnThrown += HandleThrown;
         dice.OnResolved += HandleResolved;
@@ -80,6 +94,8 @@ public class DraftUIController : MonoBehaviour
         overlayGroup = slotOverlay.GetComponent<CanvasGroup>();
         if (overlayGroup == null) overlayGroup = slotOverlay.gameObject.AddComponent<CanvasGroup>();
         randomButton.onClick.AddListener(RandomPlace);
+        if (confirmButton == null) confirmButton = CreateConfirmButton();
+        confirmButton.onClick.AddListener(ConfirmPlacement);
         SetDiceVisible(false);
 
         manager.deck = deck;
@@ -115,6 +131,7 @@ public class DraftUIController : MonoBehaviour
         if (overlayTitle == null) overlayTitle = FindText("OverlayTitle");
         if (slotOverlay == null) { var go = GameObject.Find("SlotOverlay"); if (go != null) slotOverlay = (RectTransform)go.transform; }
         if (randomButton == null) { var go = GameObject.Find("RandomPlaceButton"); if (go != null) randomButton = go.GetComponent<Button>(); }
+        if (confirmButton == null) { var go = GameObject.Find("ConfirmButton"); if (go != null) confirmButton = go.GetComponent<Button>(); }
         if (diceGroup == null && dice != null) diceGroup = dice.GetComponent<CanvasGroup>();
         if (throwZone == null) { var go = GameObject.Find("ThrowZone"); if (go != null) throwZone = go.GetComponent<CanvasGroup>(); }
         if (statusBanner == null) { var go = GameObject.Find("StatusBanner"); if (go != null) statusBanner = go.GetComponent<CanvasGroup>(); }
@@ -155,16 +172,16 @@ public class DraftUIController : MonoBehaviour
         dice.SetLocked(!canThrow);
         throwZone.blocksRaycasts = canThrow && !dice.IsRolling;
 
-        // Oyuncu son kartı koyunca overlay çekilir, zar belirir
-        if (phase == Phase.Placing && playerTurn && filled && flowRoutine == null && !CardDragDrop.DragLocked)
-            flowRoutine = StartCoroutine(ToRolling(false));
+        // Slotlar dolunca zara otomatik geçilmez: oyuncu ONAYLA'ya basana kadar dizilimi değiştirebilir
+        bool canConfirm = phase == Phase.Placing && playerTurn && filled && flowRoutine == null && !CardDragDrop.DragLocked;
 
         if (warningText != null)
         {
             string w;
             if (!playerTurn) w = "Rakip oynuyor...";
+            else if (canConfirm) w = "Dizilim hazır, ONAYLA'ya bas";
             else if (phase == Phase.Placing) w = "Kartlarını slotlara yerleştir";
-            else if (phase == Phase.Rolling) w = dice.IsRolling ? "" : "ZARI AT!\nEkranın her yerinden sürükleyip bırak";
+            else if (phase == Phase.Rolling) w = dice.IsRolling ? "" : "ZARI AT!\nZarı tut, sürükleyip bırak";
             else w = "";
             warningText.text = w;
         }
@@ -178,7 +195,64 @@ public class DraftUIController : MonoBehaviour
             foreach (var c in handCards)
                 if (c.Data != null && c.CurrentSlot == null) { canPlace = true; break; }
         randomButton.interactable = canPlace;
-        randomButton.gameObject.SetActive(playerTurn);
+        randomButton.gameObject.SetActive(playerTurn && !canConfirm);
+        confirmButton.gameObject.SetActive(canConfirm);
+    }
+
+    // "ONAYLA": dizilim kesinleşir, overlay çekilir, zar belirir.
+    void ConfirmPlacement()
+    {
+        if (phase != Phase.Placing || manager.CurrentPossession != Possession.Player) return;
+        if (!manager.AllSlotsFilled || flowRoutine != null || CardDragDrop.DragLocked) return;
+        flowRoutine = StartCoroutine(ToRolling(false));
+    }
+
+    // Durum mesajının X butonu: builder kurduysa onu kullanır, yoksa çalışma anında üretir.
+    Button EnsureBannerClose()
+    {
+        var existing = statusBanner.transform.Find("BannerClose");
+        if (existing != null && existing.GetComponent<Button>() != null) return existing.GetComponent<Button>();
+
+        var go = new GameObject("BannerClose", typeof(RectTransform), typeof(Image), typeof(Button));
+        var rt = (RectTransform)go.transform;
+        rt.SetParent(statusBanner.transform, false);
+        rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(1f, 1f);
+        rt.sizeDelta = new Vector2(56f, 56f);
+        rt.anchoredPosition = new Vector2(-10f, -10f);
+        var img = go.GetComponent<Image>();
+        img.color = new Color(0.85f, 0.25f, 0.2f, 1f);
+        var btn = go.GetComponent<Button>();
+        btn.targetGraphic = img;
+
+        var txtGo = new GameObject("Text", typeof(RectTransform), typeof(Text));
+        var trt = (RectTransform)txtGo.transform;
+        trt.SetParent(rt, false);
+        trt.anchorMin = Vector2.zero; trt.anchorMax = Vector2.one;
+        trt.offsetMin = trt.offsetMax = Vector2.zero;
+        var txt = txtGo.GetComponent<Text>();
+        txt.font = resultText.font;
+        txt.text = "X";
+        txt.fontSize = 34;
+        txt.fontStyle = FontStyle.Bold;
+        txt.alignment = TextAnchor.MiddleCenter;
+        txt.color = Color.white;
+        txt.raycastTarget = false;
+        return btn;
+    }
+
+    // Sahne eski builder ile kurulduysa: RASTGELE DİZ butonunun kopyasından ONAYLA butonu üret.
+    Button CreateConfirmButton()
+    {
+        var go = Instantiate(randomButton.gameObject, randomButton.transform.parent);
+        go.name = "ConfirmButton";
+        var img = go.GetComponent<Image>();
+        if (img != null) img.color = new Color(0.3f, 0.85f, 0.4f, 1f);
+        var txt = go.GetComponentInChildren<Text>();
+        if (txt != null) txt.text = "ONAYLA";
+        var btn = go.GetComponent<Button>();
+        btn.onClick.RemoveAllListeners();
+        go.SetActive(false);
+        return btn;
     }
 
     // "RASTGELE DİZ": elde kalan kartları boş slotlara rastgele yerleştirir.
@@ -286,7 +360,21 @@ public class DraftUIController : MonoBehaviour
         rt.anchoredPosition = Vector2.zero;
         statusBanner.alpha = 1f;
 
-        yield return new WaitForSeconds(hold);
+        // Mesaj otomatik geçmez: oyuncu sağ üstteki X ile kapatır
+        if (bannerClose != null)
+        {
+            bannerClosed = false;
+            statusBanner.blocksRaycasts = true;
+            statusBanner.interactable = true;
+            bannerClose.gameObject.SetActive(true);
+            manager.ClockRunning = false;   // mesaj okunurken maç saati durur
+            while (!bannerClosed) yield return null;
+            manager.ClockRunning = !manager.TimeUp && !matchOver;
+            bannerClose.gameObject.SetActive(false);
+            statusBanner.blocksRaycasts = false;
+            statusBanner.interactable = false;
+        }
+        else yield return new WaitForSeconds(hold);
 
         for (float t = 0f; t < outT; t += Time.unscaledDeltaTime)
         {
@@ -350,20 +438,52 @@ public class DraftUIController : MonoBehaviour
     }
 
     // Zar durdu: değer görünsün, zar kaybolsun, overlay sonuçla geri gelsin, sonra yeni el.
+    // Zar durdu: ekranın ortasına kayıp büyür, 2 sn okunur, sonra solar.
+    IEnumerator ShowDiceResult()
+    {
+        yield return new WaitForSeconds(DiceSnapWait);
+        yield return dice.Present(DiceZoom, DiceZoomTime);
+        yield return new WaitForSeconds(DiceResultHold);
+        for (float t = 0f; t < DiceFadeTime; t += Time.unscaledDeltaTime)
+        {
+            diceGroup.alpha = 1f - t / DiceFadeTime;
+            yield return null;
+        }
+        SetDiceVisible(false);
+        dice.EndPresent();
+    }
+
     IEnumerator AfterRoll()
     {
         phase = Phase.Result;
         CardDragDrop.DragLocked = true;
-        yield return new WaitForSeconds(DiceShowPause);
-        SetDiceVisible(false);
+        yield return ShowDiceResult();
         yield return ShowBanner(message, message.Contains("GOOOL") ? BannerHold + 0.8f : BannerHold);
         yield return SlideOverlay(true);
         yield return new WaitForSeconds(ResultPause);
+
+        if (manager.TimeUp) { yield return EndMatch(); yield break; }   // süre doldu: son hamle oynandı, maç biter
 
         DealHand();
         phase = Phase.Placing;
         if (manager.CurrentPossession == Possession.Opponent) yield return OpponentTurn();
         flowRoutine = null;
+    }
+
+    // Maç sonu: skor ve sonuç mesajı; X ile kapatılınca yeni maç başlar.
+    IEnumerator EndMatch()
+    {
+        matchOver = true;
+        manager.ClockRunning = false;
+        phase = Phase.Result;
+        CardDragDrop.DragLocked = true;
+        foreach (var c in handCards) c.ShowBack();
+        yield return SlideOverlay(false);
+
+        int a = manager.ScorePlayer, b = manager.ScoreOpponent;
+        string res = a > b ? "<color=#7CFC8A>KAZANDIN!</color>" : a < b ? "<color=#ff6a5a>KAYBETTİN</color>" : "<color=#FFD84D>BERABERE</color>";
+        yield return ShowBanner($"<color=#FFD84D>MAÇ BİTTİ</color>\nSEN {a} - {b} RAKİP\n{res}\n<size=22>Kapatınca yeni maç başlar</size>", BannerHold * 2f);
+        UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
     }
 
     IEnumerator OpponentTurn()

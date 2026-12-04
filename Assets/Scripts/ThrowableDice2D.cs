@@ -26,11 +26,17 @@ public class ThrowableDice2D : MonoBehaviour, IPointerDownHandler, IDragHandler,
 
     public bool Locked { get; private set; } = true;
     public bool IsRolling => rolling;
+    public bool Presenting { get; private set; }   // sonuç gösterimi: zar ortada büyütülmüş, gri değil
 
     static readonly Color UnlockedColor = Color.white;
     static readonly Color LockedColor = new Color(0.5f, 0.5f, 0.5f, 1f);
 
     Image image;
+    D20Ball3D ball;
+    Quaternion snapFrom, snapTo;
+    float snapT = 1f;              // durunca öne dönen yüzün animasyonu (1 = bitti)
+    const float SnapTime = 0.3f;
+    string pendingText;
     RectTransform diceRect;
     Rigidbody2D body;
     Vector2 origin = new Vector2(500f, 500f);
@@ -42,14 +48,38 @@ public class ThrowableDice2D : MonoBehaviour, IPointerDownHandler, IDragHandler,
     {
         diceRect = (RectTransform)transform;
         image = GetComponent<Image>();
-        image.sprite = D20Sprite.Get();
-        image.preserveAspect = true;
+        image.sprite = null;
+        image.color = Color.clear;   // görünmez ama tıklanabilir: zarın görüntüsü D20Ball3D
+        BuildBall();
         SetLocked(Locked);
 
         yield return new WaitForEndOfFrame();
         Canvas.ForceUpdateCanvases();
         BuildPhysics();
         ready = true;
+    }
+
+    // Zarın görüntüsü: 3B futbol topu desenli D20, sayının arkasında
+    void BuildBall()
+    {
+        var go = new GameObject("Ball3D", typeof(RectTransform), typeof(CanvasRenderer));
+        var rt = (RectTransform)go.transform;
+        rt.SetParent(transform, false);
+        rt.SetAsFirstSibling();
+        rt.anchorMin = Vector2.zero;
+        rt.anchorMax = Vector2.one;
+        rt.offsetMin = rt.offsetMax = Vector2.zero;
+        ball = go.AddComponent<D20Ball3D>();
+        ball.raycastTarget = false;
+        ball.SetOrientation(UnityEngine.Random.rotation);
+        ball.SetOrientation(ball.FrontFaceTarget());
+
+        // sayı: öndeki beyaz altıgenin içinde, siyah
+        valueText.text = "";
+        valueText.color = new Color(0.08f, 0.08f, 0.1f, 1f);
+        valueText.fontStyle = FontStyle.Bold;
+        valueText.fontSize = Mathf.RoundToInt(diceRect.rect.height * 0.2f);
+        valueText.raycastTarget = false;
     }
 
     void BuildPhysics()
@@ -108,19 +138,19 @@ public class ThrowableDice2D : MonoBehaviour, IPointerDownHandler, IDragHandler,
     void Update()
     {
         if (!ready) return;
+        if (Presenting) { SnapStep(); return; }
 
         diceRect.anchoredPosition = ((Vector2)body.position - origin) * pixelsPerUnit;
-        diceRect.localRotation = Quaternion.Euler(0f, 0f, body.rotation);
+        diceRect.localRotation = Quaternion.identity;
+
+        // 3B yuvarlanma: hız yönünde döner, fiziğin açısal hızı kadar da kendi ekseninde
+        if (snapT < 1f) SnapStep();
+        else if (body.linearVelocity.sqrMagnitude > 0.0001f || Mathf.Abs(body.angularVelocity) > 0.01f)
+            ball.Roll(body.linearVelocity * pixelsPerUnit, body.angularVelocity * Time.deltaTime, Time.deltaTime);
 
         if (!rolling) return;
 
         rollTimer += Time.deltaTime;
-        flickerTimer += Time.deltaTime;
-        if (flickerTimer > 0.07f)
-        {
-            flickerTimer = 0f;
-            valueText.text = UnityEngine.Random.Range(1, 21).ToString();
-        }
 
         if (rollTimer > 0.3f && body.linearVelocity.magnitude < settleSpeed) stillTimer += Time.deltaTime;
         else stillTimer = 0f;
@@ -131,7 +161,7 @@ public class ThrowableDice2D : MonoBehaviour, IPointerDownHandler, IDragHandler,
     public void SetLocked(bool locked)
     {
         Locked = locked;
-        if (image != null) image.color = locked ? LockedColor : UnlockedColor;
+        if (ball != null) ball.color = locked && !Presenting ? LockedColor : UnlockedColor;
 
         if (locked && holding) ReleaseHold(false);
     }
@@ -176,6 +206,41 @@ public class ThrowableDice2D : MonoBehaviour, IPointerDownHandler, IDragHandler,
         return p;
     }
 
+    // Durunca en öndeki yüz tam öne döner; bitince sonuç yazılır
+    void SnapStep()
+    {
+        if (snapT >= 1f) return;
+        snapT = Mathf.Min(1f, snapT + Time.deltaTime / SnapTime);
+        ball.SetOrientation(Quaternion.Slerp(snapFrom, snapTo, Mathf.SmoothStep(0f, 1f, snapT)));
+        if (snapT >= 1f && pendingText != null) { valueText.text = pendingText; pendingText = null; }
+    }
+
+    // Sonuç gösterimi: zar ekranın ortasına kayıp büyür, okunaklı olsun diye gri tonu kalkar.
+    public IEnumerator Present(float zoom, float duration)
+    {
+        Presenting = true;
+        if (ball != null) ball.color = UnlockedColor;
+        Vector2 from = diceRect.anchoredPosition;
+        for (float t = 0f; t < duration; t += Time.unscaledDeltaTime)
+        {
+            float k = t / duration;
+            float e = 1f + 2.2f * Mathf.Pow(k - 1f, 3f) + 1.2f * Mathf.Pow(k - 1f, 2f);   // hafif taşıp oturur
+            diceRect.anchoredPosition = Vector2.Lerp(from, Vector2.zero, Mathf.SmoothStep(0f, 1f, k));
+            diceRect.localScale = Vector3.one * Mathf.LerpUnclamped(1f, zoom, e);
+            yield return null;
+        }
+        diceRect.anchoredPosition = Vector2.zero;
+        diceRect.localScale = Vector3.one * zoom;
+        if (body != null) { body.position = origin; body.transform.position = origin; }
+    }
+
+    public void EndPresent()
+    {
+        Presenting = false;
+        diceRect.localScale = Vector3.one;
+        SetLocked(Locked);
+    }
+
     // Zar atma sırası başlarken zarı ekranın ortasına, durgun halde getirir
     public void ResetToCenter()
     {
@@ -189,7 +254,7 @@ public class ThrowableDice2D : MonoBehaviour, IPointerDownHandler, IDragHandler,
         body.transform.position = origin;
         diceRect.anchoredPosition = Vector2.zero;
         diceRect.localRotation = Quaternion.identity;
-        valueText.text = "-";
+        valueText.text = "";
     }
 
     public void AutoThrow()
@@ -202,6 +267,8 @@ public class ThrowableDice2D : MonoBehaviour, IPointerDownHandler, IDragHandler,
     {
         rolling = true;
         rollTimer = stillTimer = flickerTimer = 0f;
+        snapT = 1f;
+        valueText.text = "";   // yuvarlanırken sayı görünmez
 
         body.linearVelocity = velocity;
         body.angularVelocity = 0f;
@@ -219,7 +286,10 @@ public class ThrowableDice2D : MonoBehaviour, IPointerDownHandler, IDragHandler,
         body.SetRotation(0f);
 
         int result = UnityEngine.Random.Range(1, 21);
-        valueText.text = result.ToString();
+        pendingText = result.ToString();   // yüz öne dönünce yazılır
+        snapFrom = ball.orientation;
+        snapTo = ball.FrontFaceTarget();
+        snapT = 0f;
 
         manager.RollDiceAndExecute(result);
         OnResolved?.Invoke();

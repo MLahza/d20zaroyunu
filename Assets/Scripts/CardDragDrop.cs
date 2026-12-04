@@ -11,6 +11,7 @@ public class CardDragDrop : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
     public CardData Data { get; private set; }
     public SlotUI CurrentSlot { get; private set; }
     public bool DroppedOnSlot { get; private set; }
+    public SlotUI OriginSlot { get; private set; }   // sürükleme başladığında kartın bulunduğu slot (elden geldiyse null)
     public static bool DragLocked;
     public static System.Func<CardData, bool> PlayableCheck;   // elde: kart topun durumuna uyuyor mu
 
@@ -118,6 +119,7 @@ public class CardDragDrop : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
         StopAllCoroutines();
         dragging = true;
 
+        OriginSlot = CurrentSlot;
         if (CurrentSlot == null) cardSize = rt.rect.size;
         else CurrentSlot.Release(this);
 

@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// Oyundaki kart destesi: Pas (7), Asist (5), Atak (7) ve Olumsuz (6).
+// Oyundaki kart destesi: Pas (7), Asist (5), Atak (7) ve Olumsuz (8).
 // Olumsuz kartlar da slota konmak zorunda; zar onların slotuna gelirse cezası uygulanır.
 public static class CardLibrary
 {
@@ -39,6 +39,9 @@ public static class CardLibrary
         Negative("Kötü Kontrol", "Top ayaktan kaçtı, rakip kontraya çıkar.", NegativeEffect.CounterAttack),
         Negative("Kırmızı Kart", "Oyundan atıldın, rakip sayı üstünlüğüyle hücumda.", NegativeEffect.CounterAttack),
         Negative("Sakatlık", "Oyun durdu, atak baştan kurulur.", NegativeEffect.Reset),
+        // Baskı kartları: sadece rakip yarı sahada pas döndükçe ele gelir
+        Negative("Araya Girme", "Rakip pas arasına girip topu kesti.", NegativeEffect.Turnover),
+        Negative("Top Kapma", "Rakip baskıyla topu kaptı, kontraya çıkıyor.", NegativeEffect.CounterAttack),
     };
 
     // Duran top kartları: normal destede yok; korner, serbest vuruş, penaltı ve taç olunca ele gelir.
@@ -48,6 +51,8 @@ public static class CardLibrary
         MakeSetPiece("Kısa Korner", "Kısa kullanıp kanattan yeniden kurar.", CardType.Pass, 4),
         MakeSetPiece("Serbest Vuruş", "Barajın üstünden doğrudan kaleye.", CardType.Attack, 8),
         MakeSetPiece("Serbest Vuruş Ortası", "Serbest vuruştan ceza sahasına orta.", CardType.Assist, 6),
+        MakeSetPiece("Kısa Serbest Vuruş", "Kısa kullanıp yakındaki oyuncuya pas.", CardType.Pass, 3),
+        MakeSetPiece("Serbest Vuruş Pası", "Barajı geçmeden kanattaki oyuncuya pas.", CardType.Pass, 4),
         MakeSetPiece("Penaltı", "Penaltı noktasından kaleciyle karşı karşıya.", CardType.Attack, 10),
         MakeSetPiece("Taç Atışı", "Taçtan yakındaki oyuncuya.", CardType.Pass, 3),
         MakeSetPiece("Uzun Taç", "Taçtan ceza sahasına uzun atış.", CardType.Assist, 5),

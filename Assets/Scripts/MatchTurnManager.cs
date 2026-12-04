@@ -27,6 +27,22 @@ public class MatchTurnManager : MonoBehaviour
     public event Action OnGoalScored;
     public event Action<ShotOutcome> OnShotResolved;    // gol dışı sonuçlar da (kurtarış, korner, direk, aut)
     public event Action<string> OnMatchEvent;            // anlatım: "Top taca çıktı", "Penaltı!" vb.
+    public event Action OnTimeUp;                        // maç süresi doldu (oynanan hamle yine de tamamlanır)
+
+    // Maç süresi (gerçek saniye) ve skor
+    public const float MatchDuration = 300f;
+    public float TimeLeft { get; private set; } = MatchDuration;
+    public bool ClockRunning = true;                     // sonuç mesajı okunurken vb. DraftUIController durdurur
+    public bool TimeUp => TimeLeft <= 0f;
+    public int ScorePlayer { get; private set; }
+    public int ScoreOpponent { get; private set; }
+
+    void Update()
+    {
+        if (!ClockRunning || TimeLeft <= 0f) return;
+        TimeLeft = Mathf.Max(0f, TimeLeft - Time.deltaTime);
+        if (TimeLeft <= 0f) OnTimeUp?.Invoke();
+    }
 
     // Hücum eden takım kart başarıyla oynadıktan sonra rakibin faul yapma ihtimali
     const float BoxFoulChance = 0.03f;         // ceza sahasında → penaltı
@@ -132,6 +148,11 @@ public class MatchTurnManager : MonoBehaviour
             next.ball = BallHeight.Ground;
             OnMatchEvent?.Invoke("Rakip faul yaptı: tehlikeli serbest vuruş!");
         }
+        if (next.setPiece == SetPiece.None)
+        {
+            if (next.passStreak == CardRules.PressureHigh) OnMatchEvent?.Invoke("<color=#FFB347>Rakip baskıyı artırıyor!</color> Araya girme riski yükseldi.");
+            else if (next.passStreak == CardRules.PressureMax) OnMatchEvent?.Invoke("<color=#FF6A5A>Yoğun pres!</color> Top kaybı riski çok yüksek.");
+        }
         SetState(next);
     }
 
@@ -156,6 +177,7 @@ public class MatchTurnManager : MonoBehaviour
         switch (outcome)
         {
             case ShotOutcome.Goal:
+                if (CurrentPossession == Possession.Player) ScorePlayer++; else ScoreOpponent++;
                 OnGoalScored?.Invoke();
                 SwitchPossession(Other(CurrentPossession), PlayState.Kickoff);   // santra
                 break;
