@@ -43,7 +43,7 @@ public class ScoreBoardUI : MonoBehaviour
         // Orta: skor ve süre (yanların üstünde, aşağı doğru daralan)
         var center = Framed("Center", new Vector2(0.30f, 0f), new Vector2(0.70f, 1f), CenterColor, CenterSprite());
         homeScore = MakeText(center, "HomeScore", "0", 40, new Vector2(0.06f, 0f), new Vector2(0.28f, 1f));
-        timeText = MakeText(center, "Time", "05:00", 40, new Vector2(0.28f, 0f), new Vector2(0.72f, 1f));
+        timeText = MakeText(center, "Time", "00:00", 40, new Vector2(0.28f, 0f), new Vector2(0.72f, 1f));
         awayScore = MakeText(center, "AwayScore", "0", 40, new Vector2(0.72f, 0f), new Vector2(0.94f, 1f));
 
         Refresh();
@@ -60,11 +60,16 @@ public class ScoreBoardUI : MonoBehaviour
         if (timeText == null) return;
         homeText.text = homeName;
         awayText.text = awayName;
-        float left = manager != null ? manager.TimeLeft : MatchTurnManager.MatchDuration;
-        int sec = Mathf.CeilToInt(left);
-        timeText.text = $"{sec / 60:00}:{sec % 60:00}";
-        // son 30 saniye: süre kırmızı yanıp söner
-        bool urgent = left <= 30f && left > 0f;
+        // maç dakikası 00:00 → 45:00 (devre arası) → 90:00
+        timeText.text = manager != null ? manager.GameClockText : "00:00";
+        // her devrenin son 5 dakikası: süre kırmızı yanıp söner
+        bool urgent = false;
+        if (manager != null && !manager.TimeUp && !manager.HalfTimePending)
+        {
+            float halfEnd = manager.SecondHalf ? MatchTurnManager.MatchDuration : MatchTurnManager.HalfDuration;
+            float warn = MatchTurnManager.HalfDuration * 5f / 45f;
+            urgent = halfEnd - manager.Elapsed <= warn;
+        }
         timeText.color = urgent && Mathf.Repeat(Time.unscaledTime, 1f) < 0.5f ? new Color(1f, 0.4f, 0.35f) : Color.white;
         if (manager != null)
         {

@@ -463,11 +463,21 @@ public class DraftUIController : MonoBehaviour
         yield return new WaitForSeconds(ResultPause);
 
         if (manager.TimeUp) { yield return EndMatch(); yield break; }   // süre doldu: son hamle oynandı, maç biter
+        if (manager.HalfTimePending) yield return HalfTime();   // 45:00: oynanan hamle bitti, devre arası
 
         DealHand();
         phase = Phase.Placing;
         if (manager.CurrentPossession == Possession.Opponent) yield return OpponentTurn();
         flowRoutine = null;
+    }
+
+    // Devre arası: skor mesajı, X ile kapatılınca ikinci yarı rakibin santrasıyla başlar.
+    IEnumerator HalfTime()
+    {
+        int a = manager.ScorePlayer, b = manager.ScoreOpponent;
+        yield return ShowBanner($"<color=#FFD84D>İLK YARI SONA ERDİ</color>\nSEN {a} - {b} RAKİP\n<size=24>İkinci yarıyı rakip santrayla başlatır</size>", BannerHold * 2f);
+        manager.StartSecondHalf();
+        manager.ClockRunning = true;
     }
 
     // Maç sonu: skor ve sonuç mesajı; X ile kapatılınca yeni maç başlar.

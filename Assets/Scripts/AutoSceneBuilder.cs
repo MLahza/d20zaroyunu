@@ -110,8 +110,11 @@ public static class AutoSceneBuilder
         ctrl.overlayTitle.fontStyle = FontStyle.Bold;
 
         string[] ranges = { "0-4", "5-9", "10-13", "14-17", "18-20" };
-        const float slotMinY = 0.295f, slotMaxY = 0.705f;   // ekran oranı: büyük slotlar, kartlar okunaklı
+        // Slotlar kart oranında (en/boy = kart): kart slota boşluksuz oturur. Aralık rozeti slotun üstünde.
         const float bigColW = 0.125f, bigStep = 0.145f;
+        const float cardAspect = (cardW * 1920f) / (cardH * 1080f);
+        const float slotH = bigColW * 1920f / cardAspect / 1080f;
+        const float slotMinY = 0.312f, slotMaxY = slotMinY + slotH;
         for (int i = 0; i < 5; i++)
         {
             float cx = centerX + (i - 2) * bigStep;
@@ -124,11 +127,20 @@ public static class AutoSceneBuilder
             slot.slotIndex = i;
             slot.manager = manager;
             slot.background = box.GetComponent<Image>();
+            // Boş slotta ortada soluk zar aralığı ve "KART BIRAK" yazısı
+            slot.hint = Label(box, "Hint", $"{ranges[i]}\n<size=20>KART BIRAK</size>", 54, new Vector2(0.05f, 0.25f), new Vector2(0.95f, 0.75f), TextAnchor.MiddleCenter);
+            slot.hint.supportRichText = true;
+            slot.hint.fontStyle = FontStyle.Bold;
+            slot.hint.color = new Color(1f, 1f, 1f, 0.22f);
             slot.aiText = Label(box, "AIText", "", 20, new Vector2(0.05f, 0.1f), new Vector2(0.95f, 0.85f), TextAnchor.MiddleCenter);
             slot.aiText.supportRichText = true;
-            slot.label = Label(box, "Text", $"[{ranges[i]}]", 30, new Vector2(0f, 0.9f), Vector2.one, TextAnchor.MiddleCenter);
+            // Zar aralığı rozeti: slotun hemen üstünde
+            var badge = Panel(box, "Badge", new Vector2(0.22f, 1.025f), new Vector2(0.78f, 1.155f), new Color(0.08f, 0.1f, 0.14f, 0.95f));
+            slot.badge = badge.GetComponent<Image>();
+            slot.label = Label(badge, "Text", $"ZAR {ranges[i]}", 26, Vector2.zero, Vector2.one, TextAnchor.MiddleCenter);
             slot.label.fontStyle = FontStyle.Bold;
-            slot.labelFraction = 0.1f;
+            slot.label.color = new Color(1f, 0.85f, 0.35f, 1f);
+            slot.labelFraction = 0.018f;   // kart slotu neredeyse tam doldurur (birkaç piksel çerçeve kalır)
             ctrl.slotUIs[i] = slot;
         }
 
@@ -230,7 +242,7 @@ public static class AutoSceneBuilder
         var source = Panel(root, "DealSource", new Vector2(0.5f, -0.25f), new Vector2(0.5f, -0.25f), Color.clear);
         source.GetComponent<Image>().raycastTarget = false;
 
-        // Sol altta bilgi ikonu: tıklayınca destedeki kartlar gösterilir
+        // Sol altta bilgi ikonu: tıklayınca kart kategorileri gösterilir
         var info = Panel(root, "InfoButton", Vector2.zero, Vector2.zero, new Color(0.12f, 0.2f, 0.4f, 0.95f));
         info.pivot = Vector2.zero;
         info.sizeDelta = new Vector2(84f, 84f);
@@ -253,13 +265,13 @@ public static class AutoSceneBuilder
         overlayBtn.transition = Selectable.Transition.None;
         overlayBtn.targetGraphic = overlay.GetComponent<Image>();
 
-        var title = Label(overlay, "DeckTitle", "KART DESTESİ", 48, new Vector2(0f, 0.86f), new Vector2(1f, 0.97f), TextAnchor.MiddleCenter);
+        var title = Label(overlay, "DeckTitle", "KART KATEGORİLERİ", 48, new Vector2(0f, 0.86f), new Vector2(1f, 0.97f), TextAnchor.MiddleCenter);
 
         var deckUi = new GameObject("DeckUI", typeof(DeckUI)).GetComponent<DeckUI>();
         deckUi.pileButton = pileBtn;
         deckUi.overlayButton = overlayBtn;
         deckUi.overlayGroup = group;
-        int showCount = CardLibrary.CreateDeck().Count + CardLibrary.CreateSetPieces().Count;   // deste + duran top kartları
+        const int showCount = 5;   // her kategoriden bir kart: Pas, Asist, Atak, Olumsuz, Duran Top
         deckUi.showcaseViews = new CardView[showCount];
         for (int i = 0; i < showCount; i++)
         {

@@ -1,5 +1,37 @@
 # CHANGELOG
 
+## 2026-12-04 — Slot Görünümü
+
+### Güncellendi
+- `AutoSceneBuilder.cs`: Slotlar kartla aynı en/boy oranında. Kart slota boşluk kalmadan oturur. Zar aralığı, slotun üstünde "ZAR 0-4" rozeti olarak gösterilir. Boş slotun ortasında soluk aralık ve "KART BIRAK" yazısı vardır.
+- `SlotUI.cs`: Slotun köşeleri yuvarlak, zemini koyu yarı saydam. Boş slotta açık yeşil kesikli çerçeve, dolu slotta altın düz çerçeve görünür. Zar sonucunda çerçeve yeşil ya da kırmızı yanar. Dokular çalışma anında üretilir.
+
+### Not
+- **Tools > Setup Full Game Scene** yeniden çalıştırılmalı (bu oturumda çalıştırıldı, sahne kaydedilmedi: Ctrl+S).
+
+## 2026-12-04 — 90 Dakikalık Maç Saati (Gerçekte 7 dk)
+
+### Güncellendi
+- `MatchTurnManager.cs`: Maç süresi gerçekte 420 sn (devre başına 210 sn). Ekranda 00:00'dan 90:00'a ilerleyen maç dakikası gösterilir (`GameClockText`). İlk yarıda saat 45:00'te durur ve devre arası beklenir (`HalfTimePending`, `OnHalfTime`). `StartSecondHalf()` ikinci yarıyı başlatır, santrayı rakip yapar.
+- `ScoreBoardUI.cs`: Saat "dd:ss" maç dakikasını gösterir. Her devrenin son 5 dakikasında kırmızı yanıp söner.
+- `DraftUIController.cs`: Hamle sonunda ilk yarı bittiyse "İLK YARI SONA ERDİ" mesajı ve skor gösterilir. Mesaj kapanınca ikinci yarı rakibin santrasıyla başlar.
+
+## 2026-12-04 — Kart Kategorileri Ekranı
+
+### Güncellendi
+- `DeckUI.cs`: "i" butonu artık tüm desteyi değil, her kategoriden bir örnek kartı tek sırada açar: PAS (Ara Pası), ASİST (Kanat Ortası), ATAK (Plase Şut), OLUMSUZ (Ofsayt), DURAN TOP (Korner). Bir karta tıklayınca kart ekranın soluna büyüyerek gelir, diğerleri solar, sağda bilgi paneli açılır. Karta ya da arka plana tıklayınca sıraya döner; sıradayken arka plana tıklayınca ekran kapanır. Kartlar ölçek yerine gerçek boyut + yazı boyutuyla büyür (yazılar net).
+- `AutoSceneBuilder.cs`: Kategori ekranı için 5 kart üretilir, başlık "KART KATEGORİLERİ".
+
+### Eklendi
+- `CardRules.UsageInfo(kart)`: Bilgi paneli metni: kategori, açıklama, güç; nerede kullanılır (bölge, top yerde/havada/bire bir, kanat/merkez, duran top); ne yapar (şutlarda gol ihtimali, pas/asistlerde topun gideceği yer, ileri pasta ofsayt riski); sıklık. Olumsuz kartlarda ne olur ve ne zaman gelir.
+- `CardRules.CategoryName` / `CategoryInfo`.
+
+### Düzeltildi
+- `CardView.SetTextScale`: Editör, gizli dizileri domain reload sonrası boş dizi olarak geri yüklediği için kart yazıları hiç büyümüyordu (slottaki ve büyütülen kartlar). Diziler `[NonSerialized]` yapıldı, boş dizi de yeniden kurulur.
+
+### Not
+- **Tools > Setup Full Game Scene** yeniden çalıştırılmalı (bu oturumda çalıştırıldı).
+
 ## 2026-12-04 — Zar Sonucu Ortada Büyütülür
 
 ### Eklendi

@@ -146,6 +146,112 @@ public static class CardRules
 
     static readonly HashSet<string> SafeCards = new HashSet<string> { "Kısa Pas", "Geri Pas" };
 
+    // ----- Kart bilgisi (deste ekranı) -----
+
+    // Kart oynanınca topun ne olduğu: kuralların apply'ı koddan okunamadığı için ayrıca yazılı
+    static readonly Dictionary<string, string> Effects = new Dictionary<string, string>
+    {
+        ["Geri Pas"] = "Top bir hat geriye, merkeze ve yere döner. Baskıdan kurtulmak için güvenli seçenek.",
+        ["Kısa Pas"] = "Top bir hat ilerler (en fazla hücum bölgesine), kulvar değişebilir. En güvenli ilerleme.",
+        ["Göğüs Kontrolü"] = "Havadaki topu aynı yerde yere indirir; ardından yerden oynanan kartlar açılır.",
+        ["Uzun Pas"] = "Top bir hat atlar ve havada gelir, çoğu zaman kanada düşer.",
+        ["Çapraz Pas"] = "Oyunu diğer kanada çevirir; bölge değişmez, top yerde kalır.",
+        ["Ara Pası"] = "Orta sahadan hücum bölgesine; hücum bölgesinden ceza sahasına, kaleciyle karşı karşıya.",
+        ["Duvar Pası"] = "Merkezden ver-kaç: top yerden ceza sahasına girer.",
+        ["Kanat Ortası"] = "Kanattan ceza sahasının ortasına havadan orta; ardından kafa ve vole açılır.",
+        ["Kafa Pası"] = "Havadaki topu bir hat ileri, yere indirir.",
+        ["Topuk Pası"] = "Sürpriz pasla top yerden ceza sahasına girer.",
+        ["Yerden Orta"] = "Kanattan ceza sahasının ortasına yerden çevirir; ardından plase ve tek vuruş açılır.",
+        ["Gol Pası"] = "Topu ceza sahasında kaleciyle karşı karşıya bırakır; şut ihtimali artar.",
+        ["Korner"] = "Ceza sahasının ortasına havadan orta.",
+        ["Kısa Korner"] = "Kısa kullanıp hücum bölgesinde yerden yeniden kurar.",
+        ["Serbest Vuruş Ortası"] = "Serbest vuruştan ceza sahasına havadan orta.",
+        ["Kısa Serbest Vuruş"] = "Yakındaki oyuncuya kısa pas; top yerde, aynı bölgede kalır.",
+        ["Serbest Vuruş Pası"] = "Kanattaki oyuncuya pas; ardından orta kartları açılır.",
+        ["Taç Atışı"] = "Taçtan yakındaki oyuncuya; top yerde, aynı yerde kalır.",
+        ["Uzun Taç"] = "Taçtan ceza sahasına uzun atış; top havada gelir.",
+    };
+
+    // Olumsuz kartın ne zaman ele geldiği
+    static readonly Dictionary<string, string> NegativeWhen = new Dictionary<string, string>
+    {
+        ["Ofsayt"] = "Sadece ileri bir pastan (Uzun Pas, Ara Pası, Gol Pası) sonra gelir.",
+        ["Faul"] = "En çok orta saha mücadelesinde gelir.",
+        ["Sarı Kart"] = "En çok orta sahada gelir.",
+        ["Kötü Kontrol"] = "Top havadayken sıklaşır; rakip baskısı arttıkça da.",
+        ["Kırmızı Kart"] = "Çok nadir.",
+        ["Sakatlık"] = "Nadir.",
+        ["Araya Girme"] = "Sadece rakip yarı sahada art arda pas yaparken gelir; her pasla sıklaşır.",
+        ["Top Kapma"] = "Sadece rakip yarı sahada art arda pas yaparken gelir; her pasla sıklaşır.",
+    };
+
+    public static string CategoryName(CardData c)
+        => c.isSetPiece ? "DURAN TOP" : c.isNegative ? "OLUMSUZ" : c.cardType == CardType.Pass ? "PAS" : c.cardType == CardType.Assist ? "ASİST" : "ATAK";
+
+    public static string CategoryInfo(CardData c)
+    {
+        if (c.isSetPiece) return "Normal destede yoktur. Korner, serbest vuruş, penaltı ya da taç olunca el sadece o duran topun kartlarından oluşur.";
+        if (c.isNegative) return "Elde risk kartı olarak gelir ve slota konmak zorundadır. Zar onun slotuna gelirse cezası uygulanır.";
+        if (c.cardType == CardType.Pass) return "Topu ilerletir ya da güvende tutar. Atağı kurmanın temeli.";
+        if (c.cardType == CardType.Assist) return "Topu ceza sahasına taşır, şut kartlarına zemin hazırlar.";
+        return "Şut kartı: başarılı olursa gol ihtimaline göre sonuçlanır (gol, kurtarış, korner, direk ya da aut).";
+    }
+
+    static string ZoneName(Zone z) => z == Zone.OwnHalf ? "Kendi yarı saha" : z == Zone.Midfield ? "Orta saha" : z == Zone.FinalThird ? "Hücum bölgesi" : "Ceza sahası";
+    static string BallName(BallHeight b) => b == BallHeight.Ground ? "yerde" : b == BallHeight.Air ? "havada" : "kaleciyle karşı karşıya";
+
+    // Deste ekranında büyütülen kartın bilgi metni (zengin metin)
+    public static string UsageInfo(CardData c)
+    {
+        var sb = new System.Text.StringBuilder();
+        const string H = "<color=#FFD84D><b>", E = "</b></color>";
+        sb.Append($"<size=44><b>{c.cardName}</b></size>\n");
+        sb.Append($"<color=#9FC3FF>{CategoryName(c)}</color>");
+        if (!c.isNegative) sb.Append($"   ·   GÜÇ {c.powerValue}");
+        sb.Append($"\n\n{c.description}\n\n");
+        sb.Append($"{H}Kategori{E}\n{CategoryInfo(c)}\n\n");
+
+        if (c.isNegative)
+        {
+            string fx = c.negativeEffect == NegativeEffect.CounterAttack ? "Top rakibe geçer, rakip kontra atakla en az orta sahadan çıkar."
+                : c.negativeEffect == NegativeEffect.Reset ? "Oyun durur, top sende kalır ama atak geriden yeniden kurulur."
+                : "Atak durur, top rakibe geçer (hücum bölgesindeyse rakibe serbest vuruş).";
+            sb.Append($"{H}Ne olur{E}\n{fx}\n\n");
+            if (NegativeWhen.TryGetValue(c.cardName, out var when)) sb.Append($"{H}Ne zaman gelir{E}\n{when}");
+            return sb.ToString();
+        }
+
+        if (!rules.TryGetValue(c.cardName, out var r)) return sb.ToString();
+
+        sb.Append($"{H}Nerede kullanılır{E}\n");
+        if (r.setPiece != SetPiece.None) sb.Append($"Sadece {PlayState.SetPieceName(r.setPiece)} olunca.");
+        else
+        {
+            var zones = new List<string>();
+            foreach (var z in r.zones) zones.Add(ZoneName(z));
+            sb.Append(r.zones.Length == 4 ? "Sahanın her yerinde" : string.Join(", ", zones));
+            var balls = new List<string>();
+            foreach (var b in r.balls) balls.Add(BallName(b));
+            sb.Append($"; top {string.Join(" ya da ", balls)}");
+            if (r.lane == LaneReq.Wing) sb.Append("; sadece kanatta");
+            else if (r.lane == LaneReq.Center) sb.Append("; sadece merkezde");
+            sb.Append(".");
+        }
+        sb.Append("\n\n");
+
+        sb.Append($"{H}Ne yapar{E}\n");
+        if (r.shot)
+        {
+            sb.Append($"Kaleye şut: gol ihtimali %{Mathf.RoundToInt(r.xg * 100f)}");
+            if (c.cardName != "Aşırtma" && r.setPiece == SetPiece.None) sb.Append(" (kaleciyle karşı karşıyayken +%12)");
+            sb.Append(".");
+        }
+        else if (Effects.TryGetValue(c.cardName, out var fx)) sb.Append(fx);
+        if (r.forward) sb.Append("\nİleri pas: sonrasında ofsayt riski doğar.");
+        sb.Append($"\n\n{H}Sıklık{E}\n{(r.weight >= 5 ? "Sık görülür" : r.weight >= 3 ? "Orta sıklıkta" : "Nadir")}.");
+        return sb.ToString();
+    }
+
     // ----- Sorgular -----
 
     public static bool Fits(CardData card, PlayState s)

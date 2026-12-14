@@ -36,13 +36,14 @@ public class CardView : MonoBehaviour
 
     Image ribbon;
 
-    Text[] scaledTexts;
-    int[] baseMax, baseMin;
+    // Editör, gizli alanları domain reload sırasında boş dizi olarak geri yükler: serileştirilmesin
+    [System.NonSerialized] Text[] scaledTexts;
+    [System.NonSerialized] int[] baseMax, baseMin;
 
     // Kart gerçek boyutuyla büyütülünce (slotta) yazıların en büyük/en küçük boyutları da aynı oranda büyür.
     public void SetTextScale(float k)
     {
-        if (scaledTexts == null)
+        if (scaledTexts == null || scaledTexts.Length == 0)
         {
             scaledTexts = new[] { nameText, typeText, descText, powerText };
             baseMax = new int[scaledTexts.Length];

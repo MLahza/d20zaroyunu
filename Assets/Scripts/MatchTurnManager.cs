@@ -29,19 +29,46 @@ public class MatchTurnManager : MonoBehaviour
     public event Action<string> OnMatchEvent;            // anlatım: "Top taca çıktı", "Penaltı!" vb.
     public event Action OnTimeUp;                        // maç süresi doldu (oynanan hamle yine de tamamlanır)
 
-    // Maç süresi (gerçek saniye) ve skor
-    public const float MatchDuration = 300f;
+    // Maç süresi: göstergede 45+45 = 90 dakika, gerçekte toplam 7 dakika (her devre 3.5 dk)
+    public const float MatchDuration = 420f;                // gerçek saniye
+    public const float HalfDuration = MatchDuration * 0.5f;
+    public const int GameMinutes = 90;
     public float TimeLeft { get; private set; } = MatchDuration;
-    public bool ClockRunning = true;                     // sonuç mesajı okunurken vb. DraftUIController durdurur
+    public float Elapsed => MatchDuration - TimeLeft;
+    public bool ClockRunning = true;                        // sonuç mesajı okunurken vb. DraftUIController durdurur
     public bool TimeUp => TimeLeft <= 0f;
+    public bool SecondHalf { get; private set; }
+    public bool HalfTimePending => !SecondHalf && Elapsed >= HalfDuration;   // ilk yarı bitti, devre arası bekleniyor
+    public event Action OnHalfTime;
+
+    // Göstergedeki maç dakikası "dd:ss" (00:00 → 45:00 → 90:00)
+    public string GameClockText
+    {
+        get
+        {
+            int s = Mathf.FloorToInt(Elapsed / MatchDuration * GameMinutes * 60f);
+            return $"{s / 60:00}:{s % 60:00}";
+        }
+    }
+
+    // Devre arası bitti: ikinci yarıyı santrayla, ilk yarıda santra yapmayan taraf başlatır
+    public void StartSecondHalf()
+    {
+        if (SecondHalf) return;
+        SecondHalf = true;
+        SwitchPossession(Possession.Opponent, PlayState.Kickoff);
+    }
+
     public int ScorePlayer { get; private set; }
     public int ScoreOpponent { get; private set; }
 
     void Update()
     {
-        if (!ClockRunning || TimeLeft <= 0f) return;
-        TimeLeft = Mathf.Max(0f, TimeLeft - Time.deltaTime);
-        if (TimeLeft <= 0f) OnTimeUp?.Invoke();
+        if (!ClockRunning || TimeLeft <= 0f || HalfTimePending) return;
+        float limit = SecondHalf ? 0f : MatchDuration - HalfDuration;   // ilk yarıda saat 45:00'te durur
+        TimeLeft = Mathf.Max(limit, TimeLeft - Time.deltaTime);
+        if (HalfTimePending) OnHalfTime?.Invoke();
+        else if (TimeLeft <= 0f) OnTimeUp?.Invoke();
     }
 
     // Hücum eden takım kart başarıyla oynadıktan sonra rakibin faul yapma ihtimali
