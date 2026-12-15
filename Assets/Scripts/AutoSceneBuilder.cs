@@ -8,11 +8,18 @@ using UnityEngine.UI;
 public static class AutoSceneBuilder
 {
     static Font font;
+    const string UIArtPath = "Assets/Art/UIArt.asset";
+    const string CardArtPath = "Assets/Art/CardArtSet.asset";
+    static CardArtSet cardArt;
 
     [MenuItem("Tools/Setup Full Game Scene")]
     public static void SetupFullGameScene()
     {
         font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        var art = AssetDatabase.LoadAssetAtPath<UIArt>(UIArtPath);
+        if (art == null) { Debug.LogError($"UIArt bulunamadı: {UIArtPath}"); return; }
+        cardArt = AssetDatabase.LoadAssetAtPath<CardArtSet>(CardArtPath);
+        if (cardArt == null) { Debug.LogError($"CardArtSet bulunamadı: {CardArtPath}"); return; }
 
         Canvas canvas = Object.FindAnyObjectByType<Canvas>();
         if (canvas == null)
@@ -127,6 +134,11 @@ public static class AutoSceneBuilder
             slot.slotIndex = i;
             slot.manager = manager;
             slot.background = box.GetComponent<Image>();
+            slot.background.color = new Color(0.03f, 0.09f, 0.06f, 0.75f);
+            SetSprite(slot.background, art.slotFill);
+            slot.art = art;
+            slot.frame = Panel(box, "Frame", Vector2.zero, Vector2.one, Color.white).GetComponent<Image>();
+            slot.frame.raycastTarget = false;
             // Boş slotta ortada soluk zar aralığı ve "KART BIRAK" yazısı
             slot.hint = Label(box, "Hint", $"{ranges[i]}\n<size=20>KART BIRAK</size>", 54, new Vector2(0.05f, 0.25f), new Vector2(0.95f, 0.75f), TextAnchor.MiddleCenter);
             slot.hint.supportRichText = true;
@@ -136,7 +148,8 @@ public static class AutoSceneBuilder
             slot.aiText.supportRichText = true;
             // Zar aralığı rozeti: slotun hemen üstünde
             var badge = Panel(box, "Badge", new Vector2(0.22f, 1.025f), new Vector2(0.78f, 1.155f), new Color(0.08f, 0.1f, 0.14f, 0.95f));
-            slot.badge = badge.GetComponent<Image>();
+            badge.GetComponent<Image>().raycastTarget = false;
+            SetSprite(badge.GetComponent<Image>(), art.slotBadge);
             slot.label = Label(badge, "Text", $"ZAR {ranges[i]}", 26, Vector2.zero, Vector2.one, TextAnchor.MiddleCenter);
             slot.label.fontStyle = FontStyle.Bold;
             slot.label.color = new Color(1f, 0.85f, 0.35f, 1f);
@@ -167,7 +180,9 @@ public static class AutoSceneBuilder
         // Skor tabelası: sahanın üstünde ortalı; ev sahibi | skor - süre - skor | rakip. Overlay'in üstünde kalır.
         var boardRt = Panel(root, "ScoreBoard", new Vector2(0.27f, 0.782f), new Vector2(0.73f, 0.845f), Color.clear);
         boardRt.GetComponent<Image>().raycastTarget = false;
-        boardRt.gameObject.AddComponent<ScoreBoardUI>().Build();
+        var board = boardRt.gameObject.AddComponent<ScoreBoardUI>();
+        board.art = art;
+        board.Build();
 
         // Oyuncunun eli: altta, hafif binen yelpaze (elde tutma görünümü)
         const float hStep = 0.056f;
@@ -289,6 +304,7 @@ public static class AutoSceneBuilder
     static CardView BuildCardFace(RectTransform card, float fs)
     {
         var view = card.gameObject.AddComponent<CardView>();
+        view.artSet = cardArt;
         view.border = card.GetComponent<Image>();
         view.border.color = new Color(0.85f, 0.7f, 0.2f, 1f);
 
@@ -342,6 +358,13 @@ public static class AutoSceneBuilder
         var rt = Panel(parent, name, aMin, aMax, color);
         rt.GetComponent<Image>().raycastTarget = false;
         return rt;
+    }
+
+    // Kenarlı (9-slice) sprite'ı köşeleri bozmadan uygular
+    static void SetSprite(Image img, Sprite sprite)
+    {
+        img.sprite = sprite;
+        img.type = Image.Type.Sliced;
     }
 
     static RectTransform Panel(Transform parent, string name, Vector2 aMin, Vector2 aMax, Color color)

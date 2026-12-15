@@ -20,7 +20,7 @@ public class MatchTracker : MonoBehaviour
         new Vector2(0.882f, 0.583f), new Vector2(0.579f, 0.793f), new Vector2(0.740f, 0.834f),
         new Vector2(0.755f, 0.503f), new Vector2(0.606f, 0.220f),
     };
-    static readonly float[] ZoneX = { 0.24f, 0.45f, 0.68f, 0.86f };   // hücum eden takıma göre bölge başına top konumu
+    static readonly float[] ZoneX = { 0.12f, 0.30f, 0.50f, 0.70f, 0.88f };   // hücum eden takıma göre 5 bölgenin top konumu (bölge adları sahada yazılmaz)
     static readonly float[] LaneY = { 0.82f, 0.5f, 0.18f };            // sol kanat / merkez / sağ kanat (hücum yönüne göre)
 
     static readonly Color HomeColor = new Color(0.25f, 0.55f, 1f);
@@ -190,7 +190,7 @@ public class MatchTracker : MonoBehaviour
 
         Possession att = goalShown ? goalBy : manager.CurrentPossession;
         var state = manager.State;
-        int phase = goalShown ? 3 : (int)state.zone;   // 0-3: kendi yarı → ceza sahası
+        int phase = goalShown ? 4 : (int)state.zone;   // 0-4: savunma → ileri atak
         bool homeAttacks = att == Possession.Player;
 
         // Top: gerçek konumu (bölge + kulvar), gol anında kalede.
@@ -242,17 +242,16 @@ public class MatchTracker : MonoBehaviour
 
     static string ZoneLabel(PlayState s)
     {
-        string z = s.zone == Zone.OwnHalf ? "KENDİ YARI" : s.zone == Zone.Midfield ? "ORTA SAHA" : s.zone == Zone.FinalThird ? "HÜCUM BÖLGESİ" : "CEZA SAHASI";
         string l = s.lane == Lane.Left ? "SOL" : s.lane == Lane.Right ? "SAĞ" : "MERKEZ";
-        if (s.setPiece != SetPiece.None) return $"{z} · {PlayState.SetPieceName(s.setPiece).ToUpper(new System.Globalization.CultureInfo("tr-TR"))}";
-        string b = s.ball == BallHeight.Air ? " · HAVADA" : s.ball == BallHeight.OneOnOne ? " · BİRE BİR" : "";
+        if (s.setPiece != SetPiece.None) return $"{PlayState.SetPieceName(s.setPiece).ToUpper(new System.Globalization.CultureInfo("tr-TR"))}";
+        string b = s.ball == BallHeight.Air ? " · HAVADA" : "";
         string p = "";
         if (s.passStreak > 0)
         {
-            string col = s.passStreak >= CardRules.PressureMax ? "#FF6A5A" : s.passStreak >= CardRules.PressureHigh ? "#FFB347" : "#FFE27A";
+            string col = s.passStreak >= HandDealer.PressureMax ? "#FF6A5A" : s.passStreak >= HandDealer.PressureHigh ? "#FFB347" : "#FFE27A";
             p = $"   <color={col}>BASKI {s.passStreak}</color>";
         }
-        return $"{z} · {l}{b}{p}";
+        return $"{l}{b}{p}";
     }
 
     void OnGoal()

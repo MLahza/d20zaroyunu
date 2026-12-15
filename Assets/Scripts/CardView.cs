@@ -7,6 +7,7 @@ public class CardView : MonoBehaviour
     public GameObject front;
     public GameObject back;
     public Image art;
+    public CardArtSet artSet;   // kart görselleri (AutoSceneBuilder bağlar)
     public Text nameText;
     public Text typeText;
     public Text descText;
@@ -23,7 +24,7 @@ public class CardView : MonoBehaviour
 
         border.color = card.isNegative ? BorderNegative : BorderPositive;
         Color typeColor = card.isSetPiece ? SetPieceColor : TypeColor(card.cardType);
-        art.sprite = CardArt.Get(card, typeColor);
+        art.sprite = artSet != null ? artSet.Get(card) : card.art;
         art.color = Color.white;
         SetupTypeRibbon(typeColor);
         // Üst şeritte tür (PAS/ASİST/ATAK), resmin altındaki renkli şeritte kart adı.
@@ -65,7 +66,7 @@ public class CardView : MonoBehaviour
         }
     }
 
-    static readonly Color SetPieceColor = new Color(0.55f, 0.35f, 0.8f);
+    public static readonly Color SetPieceColor = new Color(0.55f, 0.35f, 0.8f);
     static readonly Color BorderUnplayable = new Color(0.45f, 0.45f, 0.48f, 1f);
 
     // Elde kart topun o anki durumuna uymuyorsa gri ve "UYUMSUZ" görünür (yine de oynanabilir, ama zar ona gelirse atak biter).
@@ -112,7 +113,7 @@ public class CardView : MonoBehaviour
         border.color = BorderBack;
     }
 
-    static Color TypeColor(CardType t)
+    public static Color TypeColor(CardType t)
     {
         switch (t)
         {

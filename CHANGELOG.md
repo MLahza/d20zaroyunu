@@ -1,5 +1,39 @@
 # CHANGELOG
 
+## 2026-12-14 — 5 Bölgeli Saha, Yeni Kartlar ve Kombo Sistemi
+
+### Eklendi
+- **5 bölge** (arka planda, sahada yazılmaz): Savunma → Ön Savunma → Orta Saha → Atak → İleri Atak (`PlayState.cs`, `Zone`). Top kaybında bölge aynalanır: senin savunman rakibin ileri atağıdır.
+- **Yeni deste** (`CardLibrary.cs`): Bölgelere göre 24 olumlu kart ve 11 olumsuz kart. Olumsuz kartların 5'i bölgeye özel (Hatalı Geri Pas, Pas Arası, Faul, Ofsayt, Kaleci Çıkışı), 6'sı genel. Duran top kartları korundu.
+- **Kombo** (`ComboRules.cs`): Kart, bağlı olduğu karttan sonra oynanırsa kombo olur. Kombo +1 güç verir, şutta gol ihtimalini +%10 artırır, pasta rakip baskısını sıfırlar. Ekranda "KOMBO!" mesajı çıkar. Dağıtımda kombo yapan kartlar daha sık gelir.
+  Zincirler: Kanat Açılımı → Bindirme → Kanat Ortası → Kafa Vuruşu · Top Taşıma → Duvar Pası → Ara Pası → Plase Şut · Uzun Top → Kafa İndirme → Vole · Çapraz Pas → Yerden Orta → Tek Vuruş.
+- **Kart verisi** (`CardData.cs`): Her kartın nerede oynandığı, topun nereye gittiği, kombo kartları, sıklık, gol ihtimali ve olumsuz kartın ne zaman geldiği artık kartın kendi alanlarında (Inspector'dan düzenlenebilir).
+- **Kart görselleri** (`CardArtSet.cs`, `Assets/Art/CardArtSet.asset`): Her kartın görseli `Assets/Art/Placeholders/Cards/<Kart Adı>.png`. Listede olmayan yeni bir kart, kendi kategorisinin görselini alır (`_Pas`, `_Asist`, `_Atak`, `_Olumsuz`, `_DuranTop`).
+
+### Güncellendi
+- `CardRules.cs` (439 satır) bölündü: `ZoneRules` (uygunluk, topun yeni durumu, aynalama), `ComboRules`, `ShotRules` (şut sonucu), `HandDealer` (el dağıtımı, baskı), `CardInfo` (bilgi ekranı metni, karttan üretilir).
+- `MatchTurnManager`: Faz sistemi (`AttackPhase`) kaldırıldı. Faul, penaltı, korner ve direk durumları yeni bölgelere uyarlandı.
+- `CardSlot`: Kullanılmayan faz kontrolü kaldırıldı.
+- `MatchTracker`: Top 5 bölgeye göre konumlanır. Bölge adı yazılmaz, sadece kulvar, havada ve baskı bilgisi görünür.
+- `DeckUI`: PAS kategorisinin örnek kartı artık Kanat Açılımı.
+
+### Kaldırıldı
+- `CardArt.cs` (kart şemalarını kodla çiziyordu): Görseller PNG'ye aktarıldı.
+- `PlaceholderExporter.cs`: Tek seferlik dışa aktarma tamamlandı.
+- Eski kartlar: Geri Pas, Uzun Pas, Kafa Pası, Topuk Pası, Gol Pası, Aşırtma.
+
+### Not
+- Sahne kuruldu (Tools > Setup Full Game Scene), kaydetmek için Ctrl+S. Oyun içinde test edilmedi.
+
+## 2026-12-14 — UI Görselleri Dosyaya Taşındı (UIArt)
+
+### Eklendi
+- `UIArt.cs`: UI sprite kütüphanesi (ScriptableObject, `Assets/Art/UIArt.asset`). Slot zemini, kesikli ve düz çerçeve, rozet, skor tabelası yan ve orta panelleri. Görsel değiştirmek için `Assets/Art/Placeholders` altındaki PNG değiştirilir ya da Inspector'dan başka sprite atanır.
+
+### Güncellendi
+- `SlotUI.cs`, `ScoreBoardUI.cs`: Çalışma anında doku çizen kod kaldırıldı. Sprite'lar UIArt'tan okunur.
+- `AutoSceneBuilder.cs`: UIArt ve CardArtSet'i yükler; slot, skor tabelası ve kart yüzlerine bağlar. Bulamazsa hata verip durur.
+
 ## 2026-12-04 — Slot Görünümü
 
 ### Güncellendi

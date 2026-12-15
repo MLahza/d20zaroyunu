@@ -1,0 +1,108 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 437fa200746f5954d85076149d049aa5, type: 3}
+  m_Name: CardArtSet
+  m_EditorClassIdentifier: Assembly-CSharp::CardArtSet
+  pass: {fileID: 21300000, guid: e8f48428f8f5f7947a044bb1ef76cd3b, type: 3}
+  assist: {fileID: 21300000, guid: 55eaf9203299b95488663bce7cfe7cc7, type: 3}
+  attack: {fileID: 21300000, guid: 220414e0e3c71c648951ddb32ecf09cd, type: 3}
+  negative: {fileID: 21300000, guid: c81d4caf7d296a84e8a6d20f569071cd, type: 3}
+  setPiece: {fileID: 21300000, guid: a8e67e4d5857ce94da82460bbafb116a, type: 3}
+  cards:
+  - cardName: "Kaleci Pas\u0131"
+    sprite: {fileID: 21300000, guid: 821cd5b7465ed594bb73d280bb129710, type: 3}
+  - cardName: "Stoper Pas\u0131"
+    sprite: {fileID: 21300000, guid: e0ee468397e99d54ca930f4b9e11cbe3, type: 3}
+  - cardName: Uzun Top
+    sprite: {fileID: 21300000, guid: 4fc053a6ddebe8143b9040861ea0f42d, type: 3}
+  - cardName: Degaj
+    sprite: {fileID: 21300000, guid: be742a7124851e645b2e2145c56d37fd, type: 3}
+  - cardName: "\xD6n Libero Pas\u0131"
+    sprite: {fileID: 21300000, guid: fd46cf6772b4c1c4f9703c7a6b3b8e57, type: 3}
+  - cardName: "Kanat A\xE7\u0131l\u0131m\u0131"
+    sprite: {fileID: 21300000, guid: 04668b01af582a34f8c6c7fda89e32c4, type: 3}
+  - cardName: "Top Ta\u015F\u0131ma"
+    sprite: {fileID: 21300000, guid: 0bd94b63e6d17e7409fe1c9552172a39, type: 3}
+  - cardName: Dikine Pas
+    sprite: {fileID: 21300000, guid: 2c916261b6b859b4cb1a16904e5949d9, type: 3}
+  - cardName: "K\u0131sa Pas"
+    sprite: {fileID: 21300000, guid: a749aa3bd98f2b8469cbe99447078166, type: 3}
+  - cardName: "G\xF6\u011F\xFCsle Kontrol"
+    sprite: {fileID: 21300000, guid: 9aaa09c1099bb5a4c84e45b4cf941ee4, type: 3}
+  - cardName: "\xC7apraz Pas"
+    sprite: {fileID: 21300000, guid: c551bd4de5104d94a94e548d5ac12890, type: 3}
+  - cardName: "Duvar Pas\u0131"
+    sprite: {fileID: 21300000, guid: d8d91c4a4fd99d14d989f6f0f008fb85, type: 3}
+  - cardName: "Ara Pas\u0131"
+    sprite: {fileID: 21300000, guid: f210ab4e79e550e46bc56102c6a892fd, type: 3}
+  - cardName: Bindirme
+    sprite: {fileID: 21300000, guid: 6dec5c87ad1b2a849a33e0222e4497f9, type: 3}
+  - cardName: "Bire Bir \xC7al\u0131m"
+    sprite: {fileID: 21300000, guid: efeee03b8cc355d46a9ff1d1e8fc3f47, type: 3}
+  - cardName: "Kafa \u0130ndirme"
+    sprite: {fileID: 21300000, guid: 0d7d16a1c0dda1f4598ef79c91030e23, type: 3}
+  - cardName: "Kanat Ortas\u0131"
+    sprite: {fileID: 21300000, guid: ef6d74fea7ed48642ab9043577166bba, type: 3}
+  - cardName: Yerden Orta
+    sprite: {fileID: 21300000, guid: 026748c7f55bc694a9b2a945fb061b8b, type: 3}
+  - cardName: "Uzaktan \u015Eut"
+    sprite: {fileID: 21300000, guid: 0b62d3b536c82f74bb90168b6833b959, type: 3}
+  - cardName: "Plase \u015Eut"
+    sprite: {fileID: 21300000, guid: 62bd61f3ff5ccb449b02fd846b707807, type: 3}
+  - cardName: "Tek Vuru\u015F"
+    sprite: {fileID: 21300000, guid: 8e36903a61cdc284b9d634da2360a47b, type: 3}
+  - cardName: "Kafa Vuru\u015Fu"
+    sprite: {fileID: 21300000, guid: 854eb49db2fd7264e9a4601257bfb191, type: 3}
+  - cardName: Vole
+    sprite: {fileID: 21300000, guid: c937ca1527b01e244885839749ca617e, type: 3}
+  - cardName: "R\xF6va\u015Fata"
+    sprite: {fileID: 21300000, guid: 566e0c17a00da9041ba8f102cf8e74bf, type: 3}
+  - cardName: "Hatal\u0131 Geri Pas"
+    sprite: {fileID: 21300000, guid: 5151e214d89389041aca89279e4a3579, type: 3}
+  - cardName: "Pas Aras\u0131"
+    sprite: {fileID: 21300000, guid: 05621642113b6ef488aa4745abd05467, type: 3}
+  - cardName: Faul
+    sprite: {fileID: 21300000, guid: 62d8e4e55960e624ebb4b286dc2a6d16, type: 3}
+  - cardName: Ofsayt
+    sprite: {fileID: 21300000, guid: 1016cbcf75ccc9341bc6ca435158d444, type: 3}
+  - cardName: "Kaleci \xC7\u0131k\u0131\u015F\u0131"
+    sprite: {fileID: 21300000, guid: dc52183e3334ccc4380003c075b36a7a, type: 3}
+  - cardName: "Sar\u0131 Kart"
+    sprite: {fileID: 21300000, guid: 3c3b2edd2cb44d24b8cabc1fa0267f3a, type: 3}
+  - cardName: "K\xF6t\xFC Kontrol"
+    sprite: {fileID: 21300000, guid: af0f6782e9621ed47823ab99b6d4cb60, type: 3}
+  - cardName: "K\u0131rm\u0131z\u0131 Kart"
+    sprite: {fileID: 21300000, guid: dacb09eb3d95c0e4cb444ad0fda71a22, type: 3}
+  - cardName: "Sakatl\u0131k"
+    sprite: {fileID: 21300000, guid: 617430494d5577242924b34dfaa99ae1, type: 3}
+  - cardName: Araya Girme
+    sprite: {fileID: 21300000, guid: c4122ef67d7c9d84e9cb881d719d4d9e, type: 3}
+  - cardName: Top Kapma
+    sprite: {fileID: 21300000, guid: 72d247085c8cd654881b300f45678c72, type: 3}
+  - cardName: Korner
+    sprite: {fileID: 21300000, guid: 855018b60590dc346bacf1acce24c290, type: 3}
+  - cardName: "K\u0131sa Korner"
+    sprite: {fileID: 21300000, guid: e9210fa192b9e574ca1889b128e35029, type: 3}
+  - cardName: "Serbest Vuru\u015F"
+    sprite: {fileID: 21300000, guid: a8ef05e7270260542b40d91aa866c242, type: 3}
+  - cardName: "Serbest Vuru\u015F Ortas\u0131"
+    sprite: {fileID: 21300000, guid: 7368e4c411402bb4ca26d3c135773356, type: 3}
+  - cardName: "K\u0131sa Serbest Vuru\u015F"
+    sprite: {fileID: 21300000, guid: 6d9f6d1741b86074d85dee78c0a6fe97, type: 3}
+  - cardName: "Serbest Vuru\u015F Pas\u0131"
+    sprite: {fileID: 21300000, guid: 69fd1823558c65048b9868246e7b6e48, type: 3}
+  - cardName: "Penalt\u0131"
+    sprite: {fileID: 21300000, guid: 6bd1a2e4f61c92c45bb32251e6ec1c1d, type: 3}
+  - cardName: "Ta\xE7 At\u0131\u015F\u0131"
+    sprite: {fileID: 21300000, guid: 55629989b6cf0824cb25c7c35f7d98cb, type: 3}
+  - cardName: "Uzun Ta\xE7"
+    sprite: {fileID: 21300000, guid: b2ffd79d31a4efb46a9bc0c69d59abfd, type: 3}

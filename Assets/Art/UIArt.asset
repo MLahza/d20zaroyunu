@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1fc171693c0002b49991e27815974e32, type: 3}
+  m_Name: UIArt
+  m_EditorClassIdentifier: Assembly-CSharp::UIArt
+  slotFill: {fileID: 21300000, guid: 3fc2b90a2316aab4a840e2d2afed2c14, type: 3}
+  slotFrameDashed: {fileID: 21300000, guid: 34ef5dc1d7453cd45bbd708995fe4fcd, type: 3}
+  slotFrameSolid: {fileID: 21300000, guid: f0f7615cfddae60489a08431dc6f2896, type: 3}
+  slotBadge: {fileID: 21300000, guid: 226bf6cd043f35a4a90ca4f37599ea38, type: 3}
+  boardPanel: {fileID: 21300000, guid: 25c141ccb3b1aff48967887454f13299, type: 3}
+  boardCenter: {fileID: 21300000, guid: d3f4e658816ffdb45b102fc2d88e856c, type: 3}

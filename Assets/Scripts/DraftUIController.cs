@@ -63,7 +63,7 @@ public class DraftUIController : MonoBehaviour
             return;
         }
         deck = CardLibrary.CreateDeck();
-        CardDragDrop.PlayableCheck = c => CardRules.Fits(c, manager.State);   // elde uyumsuz kartları gri göster
+        CardDragDrop.PlayableCheck = c => ZoneRules.Fits(c, manager.State);   // elde uyumsuz kartları gri göster
 
         manager.OnDiceRolled += HandleDiceRolled;
         manager.OnPossessionChanged += p => message += p == Possession.Opponent ? "\nTop rakibe geçti!" : "\nTop sana geçti!";
@@ -404,7 +404,7 @@ public class DraftUIController : MonoBehaviour
         var card = slotIndex >= 0 ? manager.slots[slotIndex].currentCard : null;
         message = $"{who} - Zar: {roll}\nSlot {slotIndex}: {(card != null ? card.cardName : "BOŞ")}\n";
         if (card != null && card.isNegative) message += $"<color=#ff6a5a>OLUMSUZ KART!</color> {NegativeText(card.negativeEffect)}";
-        else if (success) message += CardRules.IsShot(card) ? "ŞUT... " : "<color=#7CFC8A>BAŞARILI!</color> Atak ilerliyor.";
+        else if (success) message += card.IsShot ? "ŞUT... " : "<color=#7CFC8A>BAŞARILI!</color> Atak ilerliyor.";
         else message += card != null ? "<color=#ff6a5a>BAŞARISIZ!</color> Kart bu duruma uymuyor." : "<color=#ff6a5a>BAŞARISIZ!</color> Slot boş.";
     }
 
@@ -513,7 +513,7 @@ public class DraftUIController : MonoBehaviour
         for (int i = 0; i < hand.Count; i++)
         {
             var c = hand[i];
-            bool good = CardRules.Fits(c, state);
+            bool good = ZoneRules.Fits(c, state);
             foreach (int s in good ? bestSlots : worstSlots)
                 if (free.Contains(s)) { free.Remove(s); plan.Add((i, c, s)); break; }
         }

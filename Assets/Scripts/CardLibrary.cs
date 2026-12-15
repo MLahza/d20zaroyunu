@@ -1,87 +1,118 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// Oyundaki kart destesi: Pas (7), Asist (5), Atak (7) ve Olumsuz (8).
-// Olumsuz kartlar da slota konmak zorunda; zar onların slotuna gelirse cezası uygulanır.
+// Oyundaki kart destesi: 5 bölgeye göre Pas, Asist, Atak ve Olumsuz kartlar; ayrıca duran top kartları.
+// Bağlantılar: Kombo(...) ile hangi karttan sonra oynanınca kombo olduğu yazılır.
 public static class CardLibrary
 {
+    const Zone D = Zone.Defense, DM = Zone.DefensiveMid, M = Zone.Midfield, A = Zone.Attack, F = Zone.FinalAttack;
+
     public static List<CardData> CreateDeck() => new List<CardData>
     {
-        // PAS (faz 1-2)
-        Make("Geri Pas", "Topu geride güvenle tutar.", CardType.Pass, 3),
-        Make("Kısa Pas", "Yakındaki oyuncuya güvenli pas.", CardType.Pass, 4),
-        Make("Göğüs Kontrolü", "Havadan gelen topu göğsüyle yere indirir.", CardType.Pass, 4),
-        Make("Uzun Pas", "Orta sahadan forvete uzun top.", CardType.Pass, 5),
-        Make("Çapraz Pas", "Oyunu diğer kanada çevirir.", CardType.Pass, 5),
-        Make("Ara Pası", "Savunma arkasına ara pası.", CardType.Pass, 6),
-        Make("Duvar Pası", "Ver-kaç ile savunmayı geçer.", CardType.Pass, 6),
+        // ---------- 1. SAVUNMA ----------
+        Card("Kaleci Pası", "Kaleci topu stopere verir; kısa ve güvenli.", CardType.Pass, 3, 6).In(D).Stay().Safe(),
+        Card("Stoper Pası", "Stoper topu ön savunmaya taşır.", CardType.Pass, 4, 6).In(D).Next().Combo("Kaleci Pası"),
+        Card("Uzun Top", "Savunmadan atak bölgesine uzun top.", CardType.Pass, 5, 3).In(D, DM).To(A, LaneMove.Wing, BallHeight.Air).Forward(),
+        Card("Degaj", "Kaleci ya da stoper topu uzağa gönderir; kontrolü zor.", CardType.Pass, 3, 4).In(D).Ball(BallReq.Any).To(M, LaneMove.Drift, BallHeight.Air),
 
-        // ASİST (faz 2-3)
-        Make("Kanat Ortası", "Ceza sahasına orta açar.", CardType.Assist, 6),
-        Make("Kafa Pası", "Havadaki topu arkadaşına indirir.", CardType.Assist, 6),
-        Make("Topuk Pası", "Sürpriz topuk pasıyla golü hazırlar.", CardType.Assist, 7),
-        Make("Yerden Orta", "Ceza sahasına yerden çevirir.", CardType.Assist, 7),
-        Make("Gol Pası", "Kaleciyle karşı karşıya bırakan pas.", CardType.Assist, 8),
+        // ---------- 2. ÖN SAVUNMA ----------
+        Card("Ön Libero Pası", "Ön libero oyunu merkezden orta sahaya taşır.", CardType.Pass, 4, 6).In(DM).Next(LaneMove.Center).Safe().Combo("Stoper Pası"),
+        Card("Kanat Açılımı", "Top kanattaki beke açılır.", CardType.Pass, 4, 5).In(DM).Next(LaneMove.Wing).Combo("Stoper Pası"),
+        Card("Top Taşıma", "Oyuncu topu sürerek orta sahaya çıkar.", CardType.Pass, 5, 5).In(DM).Next().Combo("Stoper Pası"),
+        Card("Dikine Pas", "Hatları geçen dikine pas; atak bölgesine.", CardType.Pass, 6, 3).In(DM, M).Lane(LaneReq.Center).To(A, LaneMove.Center).Forward(),
 
-        // ATAK (faz 3)
-        Make("Uzaktan Şut", "Ceza sahası dışından sert şut.", CardType.Attack, 7),
-        Make("Plase Şut", "Köşeye yerden şut.", CardType.Attack, 8),
-        Make("Kafa Vuruşu", "Ortaya kafayla son noktayı koyar.", CardType.Attack, 8),
-        Make("Tek Vuruş", "Topu yere değmeden kaleye gönderir.", CardType.Attack, 8),
-        Make("Vole", "Havadan sert vuruş.", CardType.Attack, 9),
-        Make("Aşırtma", "Kalecinin üstünden lob vuruş.", CardType.Attack, 9),
-        Make("Röveşata", "Akrobatik bitiriş.", CardType.Attack, 10),
+        // ---------- 3. ORTA SAHA ----------
+        Card("Kısa Pas", "Yakındaki oyuncuya güvenli pas; top bölgede kalır.", CardType.Pass, 3, 7).In(M, A).Stay(LaneMove.Drift).Safe(),
+        Card("Göğüsle Kontrol", "Havadan gelen topu göğsüyle yere indirir.", CardType.Pass, 4, 4).In(M, A).Ball(BallReq.Air).Stay().Combo("Degaj", "Uzun Top"),
+        Card("Çapraz Pas", "Oyunu diğer kanada çevirir, atak bölgesine.", CardType.Pass, 5, 4).In(M).Next(LaneMove.Switch),
+        Card("Duvar Pası", "Ver-kaç ile savunmayı geçer.", CardType.Assist, 6, 4).In(M, A).Lane(LaneReq.Center).Next(LaneMove.Center).Combo("Ön Libero Pası", "Top Taşıma", "Dikine Pas"),
+        Card("Ara Pası", "Savunma arkasına ara pası; ileri atak bölgesine.", CardType.Assist, 7, 4).In(M, A).To(F, LaneMove.Center).Forward().Combo("Duvar Pası"),
 
-        // OLUMSUZ (zar bu kartın slotuna gelirse)
-        Negative("Ofsayt", "Bayrak kalktı, atak durdu.", NegativeEffect.Turnover),
-        Negative("Faul", "Hücumda faul, top rakibe geçer.", NegativeEffect.Turnover),
-        Negative("Sarı Kart", "Sert müdahale, hakem kartını çıkardı.", NegativeEffect.Turnover),
-        Negative("Kötü Kontrol", "Top ayaktan kaçtı, rakip kontraya çıkar.", NegativeEffect.CounterAttack),
-        Negative("Kırmızı Kart", "Oyundan atıldın, rakip sayı üstünlüğüyle hücumda.", NegativeEffect.CounterAttack),
-        Negative("Sakatlık", "Oyun durdu, atak baştan kurulur.", NegativeEffect.Reset),
-        // Baskı kartları: sadece rakip yarı sahada pas döndükçe ele gelir
-        Negative("Araya Girme", "Rakip pas arasına girip topu kesti.", NegativeEffect.Turnover),
-        Negative("Top Kapma", "Rakip baskıyla topu kaptı, kontraya çıkıyor.", NegativeEffect.CounterAttack),
+        // ---------- 4. ATAK ----------
+        Card("Bindirme", "Bek kanattan bindirip çizgiye iner.", CardType.Pass, 5, 4).In(M, A).Lane(LaneReq.Wing).To(A).Combo("Kanat Açılımı"),
+        Card("Bire Bir Çalım", "Merkezde adamını geçip ilerler.", CardType.Pass, 6, 3).In(M, A).Lane(LaneReq.Center).Next().Combo("Top Taşıma"),
+        Card("Kafa İndirme", "Havadaki uzun topu arkadaşına indirir.", CardType.Assist, 6, 3).In(A).Ball(BallReq.Air).To(F, LaneMove.Center, BallHeight.Air).Combo("Uzun Top"),
+        Card("Kanat Ortası", "Kanattan ceza sahasına havadan orta.", CardType.Assist, 6, 5).In(A).Lane(LaneReq.Wing).To(F, LaneMove.Center, BallHeight.Air).Combo("Bindirme", "Çapraz Pas"),
+        Card("Yerden Orta", "Kanattan geriye, yerden çevirir.", CardType.Assist, 7, 4).In(A).Lane(LaneReq.Wing).To(F, LaneMove.Center).Combo("Bindirme", "Çapraz Pas"),
+        Card("Uzaktan Şut", "Ceza sahası dışından sert şut.", CardType.Attack, 7, 3).In(A).Ball(BallReq.Any).Shot(0.10f).Combo("Dikine Pas"),
+
+        // ---------- 5. İLERİ ATAK ----------
+        Card("Plase Şut", "Köşeye yerden şut.", CardType.Attack, 8, 5).In(F).Shot(0.32f).Combo("Ara Pası", "Bire Bir Çalım"),
+        Card("Tek Vuruş", "Topu yere değmeden kaleye gönderir.", CardType.Attack, 8, 4).In(F).Shot(0.30f).Combo("Yerden Orta"),
+        Card("Kafa Vuruşu", "Ortaya kafayla son noktayı koyar.", CardType.Attack, 8, 4).In(F).Ball(BallReq.Air).Shot(0.28f).Combo("Kanat Ortası"),
+        Card("Vole", "Havadan sert vuruş.", CardType.Attack, 9, 3).In(F).Ball(BallReq.Air).Shot(0.24f).Combo("Kafa İndirme"),
+        Card("Rövaşata", "Akrobatik bitiriş.", CardType.Attack, 10, 1).In(F).Ball(BallReq.Air).Shot(0.20f),
+
+        // ---------- OLUMSUZ: bölgeye özel ----------
+        Negative("Hatalı Geri Pas", "Geri pas rakibe gitti.", NegativeEffect.Turnover, 3f, "Sadece savunma bölgesinde gelir; rakip topu senin kalenin önünde kapar.").In(D),
+        Negative("Pas Arası", "Rakip pas arasına girdi, kontraya çıkıyor.", NegativeEffect.CounterAttack, 3f, "Sadece ön savunma bölgesinde gelir.").In(DM),
+        Negative("Faul", "Orta saha mücadelesinde faul, top rakibe geçer.", NegativeEffect.Turnover, 3f, "Sadece orta sahada gelir.").In(M),
+        Negative("Ofsayt", "Bayrak kalktı, atak durdu.", NegativeEffect.Turnover, 4f, "Atak ve ileri atak bölgesinde, sadece ileri bir pastan sonra gelir.", NegativeTrigger.AfterForwardPass).In(A, F),
+        Negative("Kaleci Çıkışı", "Kaleci önüne çıkıp topu aldı.", NegativeEffect.Turnover, 3f, "Sadece ileri atak bölgesinde gelir; rakip kendi savunmasından başlar.").In(F),
+
+        // ---------- OLUMSUZ: genel ----------
+        Negative("Sarı Kart", "Sert müdahale, hakem kartını çıkardı.", NegativeEffect.Turnover, 1.5f, "Her bölgede, ara sıra."),
+        Negative("Kötü Kontrol", "Top ayaktan kaçtı, rakip kontraya çıkar.", NegativeEffect.CounterAttack, 1f, "Top havadayken sıklaşır; rakip baskısı arttıkça da.", NegativeTrigger.BallInAir),
+        Negative("Kırmızı Kart", "Oyundan atıldın, rakip sayı üstünlüğüyle hücumda.", NegativeEffect.CounterAttack, 0.3f, "Çok nadir."),
+        Negative("Sakatlık", "Oyun durdu, atak baştan kurulur.", NegativeEffect.Reset, 0.5f, "Nadir."),
+        Negative("Araya Girme", "Rakip pas arasına girip topu kesti.", NegativeEffect.Turnover, 1.3f, "Sadece rakip yarıda art arda pas yaparken gelir; her pasla sıklaşır.", NegativeTrigger.Pressure),
+        Negative("Top Kapma", "Rakip baskıyla topu kaptı, kontraya çıkıyor.", NegativeEffect.CounterAttack, 0.9f, "Sadece rakip yarıda art arda pas yaparken gelir; her pasla sıklaşır.", NegativeTrigger.Pressure),
     };
 
     // Duran top kartları: normal destede yok; korner, serbest vuruş, penaltı ve taç olunca ele gelir.
     public static List<CardData> CreateSetPieces() => new List<CardData>
     {
-        MakeSetPiece("Korner", "Ceza sahasına korner ortası.", CardType.Assist, 6),
-        MakeSetPiece("Kısa Korner", "Kısa kullanıp kanattan yeniden kurar.", CardType.Pass, 4),
-        MakeSetPiece("Serbest Vuruş", "Barajın üstünden doğrudan kaleye.", CardType.Attack, 8),
-        MakeSetPiece("Serbest Vuruş Ortası", "Serbest vuruştan ceza sahasına orta.", CardType.Assist, 6),
-        MakeSetPiece("Kısa Serbest Vuruş", "Kısa kullanıp yakındaki oyuncuya pas.", CardType.Pass, 3),
-        MakeSetPiece("Serbest Vuruş Pası", "Barajı geçmeden kanattaki oyuncuya pas.", CardType.Pass, 4),
-        MakeSetPiece("Penaltı", "Penaltı noktasından kaleciyle karşı karşıya.", CardType.Attack, 10),
-        MakeSetPiece("Taç Atışı", "Taçtan yakındaki oyuncuya.", CardType.Pass, 3),
-        MakeSetPiece("Uzun Taç", "Taçtan ceza sahasına uzun atış.", CardType.Assist, 5),
+        Card("Korner", "Ceza sahasına korner ortası.", CardType.Assist, 6, 6).On(SetPiece.Corner).To(F, LaneMove.Center, BallHeight.Air),
+        Card("Kısa Korner", "Kısa kullanıp kanattan yeniden kurar.", CardType.Pass, 4, 2).On(SetPiece.Corner).To(A, LaneMove.Keep),
+        Card("Serbest Vuruş", "Barajın üstünden doğrudan kaleye.", CardType.Attack, 8, 2).On(SetPiece.FreeKick).Shot(0.14f),
+        Card("Serbest Vuruş Ortası", "Serbest vuruştan ceza sahasına orta.", CardType.Assist, 6, 4).On(SetPiece.FreeKick).To(F, LaneMove.Center, BallHeight.Air),
+        Card("Kısa Serbest Vuruş", "Kısa kullanıp yakındaki oyuncuya pas.", CardType.Pass, 3, 4).On(SetPiece.FreeKick).Stay(LaneMove.Drift),
+        Card("Serbest Vuruş Pası", "Barajı geçmeden kanattaki oyuncuya pas.", CardType.Pass, 4, 3).On(SetPiece.FreeKick).Stay(LaneMove.Wing),
+        Card("Penaltı", "Penaltı noktasından kaleciyle karşı karşıya.", CardType.Attack, 10, 1).On(SetPiece.Penalty).Shot(0.76f),
+        Card("Taç Atışı", "Taçtan yakındaki oyuncuya.", CardType.Pass, 3, 5).On(SetPiece.ThrowIn).Stay(),
+        Card("Uzun Taç", "Taçtan ceza sahasına uzun atış.", CardType.Assist, 5, 2).On(SetPiece.ThrowIn).In(A).To(F, LaneMove.Center, BallHeight.Air),
     };
 
-    static CardData MakeSetPiece(string name, string desc, CardType type, int power)
-    {
-        var c = Make(name, desc, type, power);
-        c.isSetPiece = true;
-        return c;
-    }
+    // ----- Kart kurucu -----
 
-    static CardData Negative(string name, string desc, NegativeEffect effect)
-    {
-        var c = Make(name, desc, CardType.Foul, 0);
-        c.isNegative = true;
-        c.negativeEffect = effect;
-        return c;
-    }
-
-    static CardData Make(string name, string desc, CardType type, int power)
+    static CardData Card(string name, string desc, CardType type, int power, float weight)
     {
         var c = ScriptableObject.CreateInstance<CardData>();
         c.id = $"Deck_{name}";
         c.cardName = name;
         c.description = desc;
         c.cardType = type;
-        c.allowedPhase = AttackPhase.Phase1_Prep;
         c.powerValue = power;
+        c.weight = weight;
         return c;
     }
+
+    static CardData Negative(string name, string desc, NegativeEffect effect, float weight, string note, NegativeTrigger trigger = NegativeTrigger.Always)
+    {
+        var c = Card(name, desc, CardType.Foul, 0, weight);
+        c.isNegative = true;
+        c.negativeEffect = effect;
+        c.trigger = trigger;
+        c.note = note;
+        return c;
+    }
+
+    static CardData In(this CardData c, params Zone[] zones) { c.zones = zones; return c; }
+    static CardData Ball(this CardData c, BallReq b) { c.ball = b; return c; }
+    static CardData Lane(this CardData c, LaneReq l) { c.lane = l; return c; }
+    static CardData On(this CardData c, SetPiece sp) { c.setPiece = sp; c.ball = BallReq.Any; return c; }
+    static CardData Stay(this CardData c, LaneMove lane = LaneMove.Keep) { c.zoneMove = ZoneMove.Stay; c.laneMove = lane; return c; }
+    static CardData Next(this CardData c, LaneMove lane = LaneMove.Keep) { c.zoneMove = ZoneMove.Next; c.laneMove = lane; return c; }
+    static CardData To(this CardData c, Zone z, LaneMove lane = LaneMove.Keep, BallHeight ball = BallHeight.Ground)
+    {
+        c.zoneMove = ZoneMove.To;
+        c.zoneTarget = z;
+        c.laneMove = lane;
+        c.ballOut = ball;
+        return c;
+    }
+    static CardData Shot(this CardData c, float xg) { c.xg = xg; return c; }
+    static CardData Forward(this CardData c) { c.forward = true; return c; }
+    static CardData Safe(this CardData c) { c.safe = true; return c; }
+    static CardData Combo(this CardData c, params string[] from) { c.comboFrom = from; return c; }
 }

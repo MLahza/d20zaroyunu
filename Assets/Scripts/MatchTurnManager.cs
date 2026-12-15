@@ -9,11 +9,6 @@ public class MatchTurnManager : MonoBehaviour
     // Topun sahadaki durumu; kart dağıtımı ve başarı buna göre belirlenir.
     public PlayState State { get; private set; } = PlayState.Kickoff;
 
-    // Eski faz bilgisi bölgeden türetilir: kendi yarı/orta saha = 1, hücum bölgesi = 2, ceza sahası = 3
-    public AttackPhase CurrentPhase =>
-        State.zone <= Zone.Midfield ? AttackPhase.Phase1_Prep :
-        State.zone == Zone.FinalThird ? AttackPhase.Phase2_BuildUp : AttackPhase.Phase3_Finish;
-
     public Possession CurrentPossession { get; private set; } = Possession.Player;
 
     public CardSlot[] slots = new CardSlot[HandSize];
@@ -22,7 +17,6 @@ public class MatchTurnManager : MonoBehaviour
     public List<CardData> hand = new List<CardData>();
 
     public event Action<int, int, bool> OnDiceRolled;   // roll, slotIndex, success
-    public event Action<AttackPhase> OnPhaseChanged;
     public event Action<Possession> OnPossessionChanged;
     public event Action OnGoalScored;
     public event Action<ShotOutcome> OnShotResolved;    // gol dışı sonuçlar da (kurtarış, korner, direk, aut)
@@ -99,16 +93,16 @@ public class MatchTurnManager : MonoBehaviour
         if (deck.Count == 0) return;
 
         // Duruma göre dağıtım: normal oyunda 3 uyumlu + 1 güvenli + 1 risk, duran topta o duran topun kartları.
-        foreach (var c in CardRules.DealHand(deck, setPieceCards, State, HandSize))
+        foreach (var c in HandDealer.Deal(deck, setPieceCards, State, HandSize))
             hand.Add(Instantiate(c));
 
-        Debug.Log($"[El] {State.Describe()} | {hand.Count} kart: {string.Join(", ", hand.ConvertAll(c => c.cardName + (CardRules.Fits(c, State) ? "" : c.isNegative ? " (olumsuz)" : " (uyumsuz)")))}");
+        Debug.Log($"[El] {State.Describe()} | {hand.Count} kart: {string.Join(", ", hand.ConvertAll(c => c.cardName + (ZoneRules.Fits(c, State) ? "" : c.isNegative ? " (olumsuz)" : " (uyumsuz)")))}");
     }
 
     public bool PlaceCard(CardData card, int slotIndex)
     {
         if (slotIndex < 0 || slotIndex >= HandSize || !hand.Contains(card)) return false;
-        if (!slots[slotIndex].TryPlaceCard(card, CurrentPhase)) return false;
+        if (!slots[slotIndex].TryPlaceCard(card)) return false;
 
         hand.Remove(card);
         return true;
@@ -151,25 +145,25 @@ public class MatchTurnManager : MonoBehaviour
         }
 
         // Başarı: kart topun o anki durumuna uyuyor mu (yerdeki topa kafa vuruşu olmaz vb.)
-        if (slot != null) slot.ExecuteEffect(CurrentPhase);
-        bool success = card != null && CardRules.Fits(card, State);
+        bool success = card != null && ZoneRules.Fits(card, State);
 
         OnDiceRolled?.Invoke(roll, slot != null ? slot.slotIndex : -1, success);
 
         if (!success) { LoseBall(); return; }
 
-        if (CardRules.IsShot(card)) { ResolveShot(card); return; }
+        if (card.IsShot) { ResolveShot(card); return; }
 
         // Başarılı pas/asist: top ilerler. Rakip bazen faulle durdurur.
-        var next = CardRules.Apply(card, State);
-        if (next.zone == Zone.Box && next.ball != BallHeight.Air && UnityEngine.Random.value < BoxFoulChance)
+        if (ComboRules.IsCombo(card, State)) OnMatchEvent?.Invoke($"<color=#7CFC8A>KOMBO!</color> {State.lastCard} → {card.cardName}");
+        var next = ZoneRules.Apply(card, State);
+        if (next.zone == Zone.FinalAttack && next.ball != BallHeight.Air && UnityEngine.Random.value < BoxFoulChance)
         {
             next.setPiece = SetPiece.Penalty;
             next.lane = Lane.Center;
             next.ball = BallHeight.Ground;
             OnMatchEvent?.Invoke("Rakip ceza sahasında faul yaptı: PENALTI!");
         }
-        else if (next.zone == Zone.FinalThird && UnityEngine.Random.value < FinalThirdFoulChance)
+        else if (next.zone == Zone.Attack && UnityEngine.Random.value < FinalThirdFoulChance)
         {
             next.setPiece = SetPiece.FreeKick;
             next.ball = BallHeight.Ground;
@@ -177,8 +171,8 @@ public class MatchTurnManager : MonoBehaviour
         }
         if (next.setPiece == SetPiece.None)
         {
-            if (next.passStreak == CardRules.PressureHigh) OnMatchEvent?.Invoke("<color=#FFB347>Rakip baskıyı artırıyor!</color> Araya girme riski yükseldi.");
-            else if (next.passStreak == CardRules.PressureMax) OnMatchEvent?.Invoke("<color=#FF6A5A>Yoğun pres!</color> Top kaybı riski çok yüksek.");
+            if (next.passStreak == HandDealer.PressureHigh) OnMatchEvent?.Invoke("<color=#FFB347>Rakip baskıyı artırıyor!</color> Araya girme riski yükseldi.");
+            else if (next.passStreak == HandDealer.PressureMax) OnMatchEvent?.Invoke("<color=#FF6A5A>Yoğun pres!</color> Top kaybı riski çok yüksek.");
         }
         SetState(next);
     }
@@ -186,7 +180,7 @@ public class MatchTurnManager : MonoBehaviour
     // Top kaybı: rakip topu kaybedilen yerden alır; kanatta ise top taca çıkabilir.
     void LoseBall()
     {
-        var start = CardRules.Mirror(State);
+        var start = ZoneRules.Mirror(State);
         if (State.OnWing && State.setPiece == SetPiece.None && UnityEngine.Random.value < ThrowInChance)
         {
             start.setPiece = SetPiece.ThrowIn;
@@ -197,7 +191,7 @@ public class MatchTurnManager : MonoBehaviour
 
     void ResolveShot(CardData card)
     {
-        var outcome = CardRules.ResolveShot(card, State);
+        var outcome = ShotRules.Resolve(card, State);
         Debug.Log($"[Şut] {card.cardName} → {outcome}");
         OnShotResolved?.Invoke(outcome);
 
@@ -212,7 +206,7 @@ public class MatchTurnManager : MonoBehaviour
             case ShotOutcome.Corner:   // savunmaya / kaleciye çarpıp kornere gitti: top sende
                 SetState(new PlayState
                 {
-                    zone = Zone.Box,
+                    zone = Zone.FinalAttack,
                     lane = UnityEngine.Random.value < 0.5f ? Lane.Left : Lane.Right,
                     ball = BallHeight.Ground,
                     setPiece = SetPiece.Corner,
@@ -223,7 +217,7 @@ public class MatchTurnManager : MonoBehaviour
                 if (UnityEngine.Random.value < 0.5f)
                 {
                     OnMatchEvent?.Invoke("Dönen top yine sende!");
-                    SetState(new PlayState { zone = Zone.Box, lane = Lane.Center, ball = BallHeight.Ground, lastCard = card.cardName });
+                    SetState(new PlayState { zone = Zone.FinalAttack, lane = Lane.Center, ball = BallHeight.Ground, lastCard = card.cardName });
                 }
                 else SwitchPossession(Other(CurrentPossession), PlayState.GoalKick);
                 break;
@@ -253,7 +247,7 @@ public class MatchTurnManager : MonoBehaviour
             case NegativeEffect.CounterAttack:
             {
                 // kontra: rakip topu kaptığı yerden, en az orta sahadan hızla çıkar
-                var start = CardRules.Mirror(State);
+                var start = ZoneRules.Mirror(State);
                 if (start.zone < Zone.Midfield) start.zone = Zone.Midfield;
                 SwitchPossession(Other(CurrentPossession), start);
                 break;
@@ -261,8 +255,8 @@ public class MatchTurnManager : MonoBehaviour
             default:
             {
                 // ofsayt / faul / sarı kart: rakip serbest vuruşla, olayın olduğu yerden başlar
-                var start = CardRules.Mirror(State);
-                if (start.zone == Zone.FinalThird) start.setPiece = SetPiece.FreeKick;
+                var start = ZoneRules.Mirror(State);
+                if (start.zone >= Zone.Attack) start.setPiece = SetPiece.FreeKick;
                 SwitchPossession(Other(CurrentPossession), start);
                 break;
             }
@@ -272,7 +266,6 @@ public class MatchTurnManager : MonoBehaviour
     void SetState(PlayState s)
     {
         State = s;
-        OnPhaseChanged?.Invoke(CurrentPhase);
         StartTurn();
     }
 

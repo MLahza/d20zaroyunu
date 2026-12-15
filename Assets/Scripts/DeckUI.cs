@@ -16,7 +16,7 @@ public class DeckUI : MonoBehaviour
     public static bool OverlayVisible;   // MatchTracker bunu okuyup ekran açıkken gizlenir
 
     // Kategori başına gösterilen örnek kart
-    static readonly string[] Representatives = { "Ara Pası", "Kanat Ortası", "Plase Şut", "Ofsayt", "Korner" };
+    static readonly string[] Representatives = { "Kanat Açılımı", "Kanat Ortası", "Plase Şut", "Ofsayt", "Korner" };
 
     public CardData[] Cards { get; private set; }
 
@@ -235,7 +235,7 @@ public class DeckUI : MonoBehaviour
     IEnumerator ZoomRoutine(int sel)
     {
         zoomed = sel;
-        infoText.text = CardRules.UsageInfo(Cards[sel]);
+        infoText.text = CardInfo.UsageInfo(Cards[sel]);
         showcaseViews[sel].transform.SetAsLastSibling();
         Vector2 from = RowPos(sel);
         float fromRot = RowRot(sel);
