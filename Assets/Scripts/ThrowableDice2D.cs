@@ -12,7 +12,6 @@ public class ThrowableDice2D : MonoBehaviour, IPointerDownHandler, IDragHandler,
 
     public float pixelsPerUnit = 100f;
     public float wallThickness = 1f;
-    public float settleSpeed = 0.1f;
     public float followGain = 25f;
     public float maxHoldSpeed = 40f;
     public float throwBoost = 1.3f;
@@ -35,7 +34,9 @@ public class ThrowableDice2D : MonoBehaviour, IPointerDownHandler, IDragHandler,
     D20Ball3D ball;
     Quaternion snapFrom, snapTo;
     float snapT = 1f;              // durunca öne dönen yüzün animasyonu (1 = bitti)
-    const float SnapTime = 0.3f;
+    const float SnapTime = 0.18f;
+    const float SettleSpeed = 0.5f;   // zar bu hızın altına inince durmuş sayılır (son yavaş sürünme beklenmez)
+    const float SettleTime = 0.05f;
     string pendingText;
     RectTransform diceRect;
     Rigidbody2D body;
@@ -152,10 +153,10 @@ public class ThrowableDice2D : MonoBehaviour, IPointerDownHandler, IDragHandler,
 
         rollTimer += Time.deltaTime;
 
-        if (rollTimer > 0.3f && body.linearVelocity.magnitude < settleSpeed) stillTimer += Time.deltaTime;
+        if (rollTimer > 0.3f && body.linearVelocity.magnitude < SettleSpeed) stillTimer += Time.deltaTime;
         else stillTimer = 0f;
 
-        if (stillTimer > 0.2f || rollTimer > 12f) Settle();
+        if (stillTimer > SettleTime || rollTimer > 12f) Settle();
     }
 
     public void SetLocked(bool locked)

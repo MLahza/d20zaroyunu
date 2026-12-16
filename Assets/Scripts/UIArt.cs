@@ -14,4 +14,8 @@ public class UIArt : ScriptableObject
     [Header("Skor Tabelası")]
     public Sprite boardPanel;        // yan paneller
     public Sprite boardCenter;       // orta skor/süre paneli
+
+    [Header("Takım ve Taktik Ekranı")]
+    public Sprite playerDot;         // oyuncu yuvarlağı (takım rengiyle boyanır)
+    public Sprite tacticsPitch;      // taktik ekranının sahası
 }

@@ -1,0 +1,53 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 79a6c74368944b8bb38809fd3b0df450, type: 3}
+  m_Name: Team3
+  m_EditorClassIdentifier: Assembly-CSharp::TeamData
+  teamName: "Kara Panterler"
+  color: {r: 0.17, g: 0.18, b: 0.23, a: 1}
+  crest: {fileID: 21300000, guid: 5c6de38e8e724d1289cc89b41699c3ac, type: 3}
+  players:
+  - playerName: "Sinan Bozkurt"
+    number: 1
+    power: 57
+    defense: 46
+    tactic: 90
+  - playerName: "Emir \u00c7etinel"
+    number: 4
+    power: 77
+    defense: 60
+    tactic: 49
+  - playerName: "Koray Aksu"
+    number: 12
+    power: 61
+    defense: 90
+    tactic: 43
+  - playerName: "Doruk Sezgin"
+    number: 19
+    power: 76
+    defense: 56
+    tactic: 37
+  - playerName: "Levent Yalman"
+    number: 20
+    power: 58
+    defense: 57
+    tactic: 89
+  - playerName: "Ozan Karag\u00f6z"
+    number: 21
+    power: 44
+    defense: 57
+    tactic: 86
+  - playerName: "Tuna Aydemir"
+    number: 23
+    power: 35
+    defense: 80
+    tactic: 46

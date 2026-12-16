@@ -1,5 +1,48 @@
 # CHANGELOG
 
+## 2026-12-15 — Daha Hızlı Oyun Akışı
+
+### Güncellendi
+- `SlotRowAnimator.cs`: Kartların aşağı inmesi ve ortaya gelmesi 0.5 → 0.25 sn, gelen kartın belirmesi 0.3 → 0.2 sn.
+- `ThrowableDice2D.cs`: Zar iyice yavaşlayınca durmuş sayılır, son sürünme beklenmez (`SettleSpeed` 0.1 → 0.5, artık sabit). Yüzün öne dönmesi 0.3 → 0.18 sn.
+- `DraftUIController.cs`: Zar durduktan sonra sonuç gösterimi toplam 2.95 → 1.2 sn. ONAYLA sonrası bekleme 0.5 → 0.1 sn, zarın belirmesi 0.25 → 0.15 sn, gelen karttan sonra mesaja kadar 1.2 → 0.8 sn.
+
+### Not
+- Bu değişiklik için sahneyi yeniden kurmak gerekmez. Oyun içinde test edilmedi.
+
+## 2026-12-15 — Kartlar Zar Sırasında Görünür Kalır, Gelen Kart Belli Olur
+
+### Eklendi
+- `SlotRowAnimator.cs`: ONAYLA'dan sonra kartlar kaybolmaz; küçülüp altta, el konumunda düz sıra olur (zar aralıkları üstlerinde görünür). Zar durunca kartlar ortaya gelir, gelen kart hafifçe yükselir, diğerleri kararır.
+- `SlotUI.SetShade`: Gelmeyen kartları karartan katman.
+
+### Güncellendi
+- `DraftUIController.cs`: Sıra artık zar → kartlar ortada → gelen kart → sonuç mesajı → yeni el. Overlay kaydırma kodu `SlotRowAnimator`'a taşındı. RASTGELE DİZ butonu sadece dizme sırasında görünür.
+- Rakibin kartları da aynı şekilde kendi eline (üste) düz sıra olarak döner.
+
+### Not
+- **Tools > Setup Full Game Scene** yeniden çalıştırılmalı, ardından Ctrl+S. Oyun içinde test edilmedi.
+
+## 2026-12-15 — Takım Seçme ve Taktik Ekranı
+
+### Eklendi
+- **Takım ve oyuncu sistemi** (`TeamData.cs`, `PlayerData.cs`): 3 takım (Mavi Şimşekler, Kızıl Kartallar, Kara Panterler), her takımda 7 oyuncu. Her oyuncuda güç, savunma ve taktik (0-100) var; en yükseği oyuncunun ağırlığıdır. İsimler ve değerler rastgele, `Assets/Data/Teams` altındaki dosyalardan Inspector'da düzenlenir.
+- **Takım seçme ekranı** (`TeamSelectUI.cs`, `TeamCardUI.cs`): Solda takımlar (arma, isim, ortalamalar), sağda incelenen takımın oyuncuları ve özellik çubukları.
+- **Taktik ekranı** (`TacticsUI.cs`, `PositionSlotUI.cs`, `PlayerRowUI.cs`, `PlayerDragSource.cs`, `DragGhost.cs`): Oyuncular listeden sahadaki 7 mevkiye sürüklenir (Kaleci, Sol Bek, Stoper, Sağ Bek, Sol Orta, Sağ Orta, Forvet). Sahadaki iki oyuncu yer değiştirebilir. Altta takım çubukları dolar, 7 mevki dolunca MAÇA BAŞLA açılır.
+- `PreMatchFlow.cs`: Takım seç → taktik → maç akışı. Rakip, kalan takımlardan rastgele seçilir. Maç saati maç başlayınca işler.
+- `Formation.cs`: 7 kişilik diziliş (1-3-2-1), mevki adları ve yerleri. `StatBar.cs`, `StatBars.cs`: özellik çubukları.
+- `PreMatchBuilder.cs`: Yeni ekranları kurar, `AutoSceneBuilder` çağırır.
+- Placeholder görseller: `crest_blue`, `crest_red`, `crest_black`, `player_dot`, `tactics_pitch` (`Assets/Art/Placeholders`).
+
+### Güncellendi
+- `MatchTracker.cs`: Takım başına 5 yerine 7 nokta. Noktalar takım rengini ve yerleştirilen oyuncunun numarasını alır, diziliş `Formation`'dan okunur.
+- `ScoreBoardUI.cs`: Takım adları ve renkleri gösterilir.
+- `UIArt.cs`: `playerDot` ve `tacticsPitch` alanları.
+
+### Not
+- **Tools > Setup Full Game Scene** yeniden çalıştırılmalı, ardından Ctrl+S.
+- Oyuncu özellikleri ve mevki seçimi henüz maç sonucunu etkilemiyor. Oyun içinde test edilmedi.
+
 ## 2026-12-14 — 5 Bölgeli Saha, Yeni Kartlar ve Kombo Sistemi
 
 ### Eklendi

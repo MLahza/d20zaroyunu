@@ -18,6 +18,7 @@ public class ScoreBoardUI : MonoBehaviour
     MatchTurnManager manager;
     Font font;
     Text homeScore, awayScore, timeText, homeText, awayText;
+    Image homePanel, awayPanel;
     public UIArt art;   // panel sprite'ları
 
     void Awake() => Build();
@@ -35,8 +36,11 @@ public class ScoreBoardUI : MonoBehaviour
         var left = Framed("Home", new Vector2(0f, 0.08f), new Vector2(0.40f, 0.92f), HomeColor, art != null ? art.boardPanel : null);
         var right = Framed("Away", new Vector2(0.60f, 0.08f), new Vector2(1f, 0.92f), AwayColor, art != null ? art.boardPanel : null);
 
-        homeText = MakeText(left, "Name", homeName, 34, new Vector2(0.12f, 0.28f), new Vector2(0.86f, 1f));
-        awayText = MakeText(right, "Name", awayName, 34, new Vector2(0.14f, 0.28f), new Vector2(0.88f, 1f));
+        homePanel = left.GetComponent<Image>();
+        awayPanel = right.GetComponent<Image>();
+
+        homeText = MakeText(left, "Name", homeName, 34, new Vector2(0.08f, 0.28f), new Vector2(0.73f, 1f));
+        awayText = MakeText(right, "Name", awayName, 34, new Vector2(0.27f, 0.28f), new Vector2(0.92f, 1f));
         Bar(left, "Line", new Vector2(0.14f, 0.12f), new Vector2(0.80f, 0.22f), HomeLine);
         Bar(right, "Line", new Vector2(0.20f, 0.12f), new Vector2(0.86f, 0.22f), AwayLine);
 
@@ -46,6 +50,15 @@ public class ScoreBoardUI : MonoBehaviour
         timeText = MakeText(center, "Time", "00:00", 40, new Vector2(0.28f, 0f), new Vector2(0.72f, 1f));
         awayScore = MakeText(center, "AwayScore", "0", 40, new Vector2(0.72f, 0f), new Vector2(0.94f, 1f));
 
+        Refresh();
+    }
+
+    public void SetTeams(TeamData home, TeamData away)
+    {
+        homeName = home.teamName;
+        awayName = away.teamName;
+        homePanel.color = home.color;
+        awayPanel.color = away.color;
         Refresh();
     }
 

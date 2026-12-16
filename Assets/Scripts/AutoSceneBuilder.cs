@@ -45,6 +45,8 @@ public static class AutoSceneBuilder
 
         var oldUi = canvas.transform.Find("DraftUI");
         if (oldUi != null) Object.DestroyImmediate(oldUi.gameObject);
+        var oldPreMatch = canvas.transform.Find("PreMatchUI");
+        if (oldPreMatch != null) Object.DestroyImmediate(oldPreMatch.gameObject);
         var oldRoot = GameObject.Find("GameRoot");
         if (oldRoot != null) Object.DestroyImmediate(oldRoot);
         var oldDeck = GameObject.Find("DeckUI");
@@ -108,13 +110,16 @@ public static class AutoSceneBuilder
             ctrl.opponentCards[i] = ui;
         }
 
-        // Hamle overlay'i: sırası gelen tarafın slotları ekrana ortalı açılır, kartlar dizilince aşağı çekilir
+        // Hamle overlay'i: sırası gelen tarafın slotları ekrana ortalı açılır, onaydan sonra el konumuna iner (SlotRowAnimator)
         const float ovMinX = 0.12f, ovMaxX = 0.88f, ovMinY = 0.215f, ovMaxY = 0.775f;   // üstte skor tabelası görünür kalır
         var overlayRt = Panel(root, "SlotOverlay", new Vector2(ovMinX, ovMinY), new Vector2(ovMaxX, ovMaxY), new Color(0.03f, 0.07f, 0.05f, 0.85f));
         overlayRt.gameObject.AddComponent<CanvasGroup>();
-        ctrl.slotOverlay = overlayRt;
+        ctrl.slotRow = overlayRt.gameObject.AddComponent<SlotRowAnimator>();
         ctrl.overlayTitle = Label(overlayRt, "OverlayTitle", "KARTLARINI YERLEŞTİR", 40, new Vector2(0f, 0.87f), new Vector2(1f, 0.99f), TextAnchor.MiddleCenter);
         ctrl.overlayTitle.fontStyle = FontStyle.Bold;
+        ctrl.slotRow.slots = ctrl.slotUIs;
+        ctrl.slotRow.backdrop = overlayRt.GetComponent<Image>();
+        ctrl.slotRow.title = ctrl.overlayTitle;
 
         string[] ranges = { "0-4", "5-9", "10-13", "14-17", "18-20" };
         // Slotlar kart oranında (en/boy = kart): kart slota boşluksuz oturur. Aralık rozeti slotun üstünde.
@@ -146,6 +151,8 @@ public static class AutoSceneBuilder
             slot.hint.color = new Color(1f, 1f, 1f, 0.22f);
             slot.aiText = Label(box, "AIText", "", 20, new Vector2(0.05f, 0.1f), new Vector2(0.95f, 0.85f), TextAnchor.MiddleCenter);
             slot.aiText.supportRichText = true;
+            slot.shade = Part(box, "Shade", Vector2.zero, Vector2.one, Color.clear).GetComponent<Image>();
+            SetSprite(slot.shade, art.slotFill);
             // Zar aralığı rozeti: slotun hemen üstünde
             var badge = Panel(box, "Badge", new Vector2(0.22f, 1.025f), new Vector2(0.78f, 1.155f), new Color(0.08f, 0.1f, 0.14f, 0.95f));
             badge.GetComponent<Image>().raycastTarget = false;
@@ -240,6 +247,15 @@ public static class AutoSceneBuilder
 
         // Sol altta bilgi ikonu (deste) ve görünmez kart dağıtma noktası; fırlatma alanının üstünde kalsın
         ctrl.deckPile = BuildDeck(root);
+
+        // Takım seçme ve taktik ekranı: maç script'leri kapalı başlar, PreMatchFlow maç başlayınca açar
+        var flow = PreMatchBuilder.Build(canvas.transform, art);
+        flow.manager = manager;
+        flow.match = ctrl;
+        flow.tracker = tracker;
+        flow.scoreBoard = board;
+        manager.enabled = false;
+        ctrl.enabled = false;
 
         EditorUtility.SetDirty(ctrl);
         Selection.activeGameObject = gameRoot;
@@ -346,14 +362,14 @@ public static class AutoSceneBuilder
         return view;
     }
 
-    static void BestFit(Text t, int min, int max)
+    internal static void BestFit(Text t, int min, int max)
     {
         t.resizeTextForBestFit = true;
         t.resizeTextMinSize = min;
         t.resizeTextMaxSize = max;
     }
 
-    static RectTransform Part(Transform parent, string name, Vector2 aMin, Vector2 aMax, Color color)
+    internal static RectTransform Part(Transform parent, string name, Vector2 aMin, Vector2 aMax, Color color)
     {
         var rt = Panel(parent, name, aMin, aMax, color);
         rt.GetComponent<Image>().raycastTarget = false;
@@ -361,13 +377,13 @@ public static class AutoSceneBuilder
     }
 
     // Kenarlı (9-slice) sprite'ı köşeleri bozmadan uygular
-    static void SetSprite(Image img, Sprite sprite)
+    internal static void SetSprite(Image img, Sprite sprite)
     {
         img.sprite = sprite;
         img.type = Image.Type.Sliced;
     }
 
-    static RectTransform Panel(Transform parent, string name, Vector2 aMin, Vector2 aMax, Color color)
+    internal static RectTransform Panel(Transform parent, string name, Vector2 aMin, Vector2 aMax, Color color)
     {
         var go = new GameObject(name, typeof(RectTransform), typeof(Image));
         go.transform.SetParent(parent, false);
@@ -379,7 +395,7 @@ public static class AutoSceneBuilder
         return rt;
     }
 
-    static Text Label(Transform parent, string name, string text, int size, Vector2 aMin, Vector2 aMax, TextAnchor anchor)
+    internal static Text Label(Transform parent, string name, string text, int size, Vector2 aMin, Vector2 aMax, TextAnchor anchor)
     {
         var go = new GameObject(name, typeof(RectTransform), typeof(Text));
         go.transform.SetParent(parent, false);

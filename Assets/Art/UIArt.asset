@@ -18,3 +18,5 @@ MonoBehaviour:
   slotBadge: {fileID: 21300000, guid: 226bf6cd043f35a4a90ca4f37599ea38, type: 3}
   boardPanel: {fileID: 21300000, guid: 25c141ccb3b1aff48967887454f13299, type: 3}
   boardCenter: {fileID: 21300000, guid: d3f4e658816ffdb45b102fc2d88e856c, type: 3}
+  playerDot: {fileID: 21300000, guid: 2304e28a5a6548a49fe0fbd2edefaff4, type: 3}
+  tacticsPitch: {fileID: 21300000, guid: c0dd4c2e373a42febeaccbf0dfc11907, type: 3}

@@ -9,17 +9,7 @@ public class MatchTracker : MonoBehaviour
     static readonly Vector2 PitchMin = new Vector2(0f, 0f), PitchMax = new Vector2(1f, 0.815f);
     static readonly Vector2 ScoreMin = new Vector2(0f, 0.825f), ScoreMax = new Vector2(1f, 1f);
 
-    // Sahadaki konumlar (0-1, sahaya göre). İlki kaleci. Sol takım = sen, sağ takım = rakip.
-    static readonly Vector2[] HomeBase =
-    {
-        new Vector2(0.136f, 0.553f), new Vector2(0.202f, 0.877f), new Vector2(0.396f, 0.819f),
-        new Vector2(0.338f, 0.538f), new Vector2(0.348f, 0.214f),
-    };
-    static readonly Vector2[] AwayBase =
-    {
-        new Vector2(0.882f, 0.583f), new Vector2(0.579f, 0.793f), new Vector2(0.740f, 0.834f),
-        new Vector2(0.755f, 0.503f), new Vector2(0.606f, 0.220f),
-    };
+    const int TeamSize = Formation.Size;   // takım başına oyuncu; ilki kaleci. Sol takım = sen, sağ takım = rakip.
     static readonly float[] ZoneX = { 0.12f, 0.30f, 0.50f, 0.70f, 0.88f };   // hücum eden takıma göre 5 bölgenin top konumu (bölge adları sahada yazılmaz)
     static readonly float[] LaneY = { 0.82f, 0.5f, 0.18f };            // sol kanat / merkez / sağ kanat (hücum yönüne göre)
 
@@ -29,14 +19,14 @@ public class MatchTracker : MonoBehaviour
     MatchTurnManager manager;
     Font font;
     RectTransform pitch;
-    readonly RectTransform[] home = new RectTransform[5];
-    readonly RectTransform[] away = new RectTransform[5];
-    readonly Outline[] homeRing = new Outline[5];
-    readonly Outline[] awayRing = new Outline[5];
+    readonly RectTransform[] home = new RectTransform[TeamSize];
+    readonly RectTransform[] away = new RectTransform[TeamSize];
+    readonly Outline[] homeRing = new Outline[TeamSize];
+    readonly Outline[] awayRing = new Outline[TeamSize];
     RectTransform ball;
     RawImage markings;                 // saha çizgileri: saha boyutuna göre koddan çizilen doku
-    readonly Text[] homeNum = new Text[5];
-    readonly Text[] awayNum = new Text[5];
+    readonly Text[] homeNum = new Text[TeamSize];
+    readonly Text[] awayNum = new Text[TeamSize];
     float sizedForHeight = -1f, sizedForWidth = -1f;
     Text scoreText, infoText, goalText;
 
@@ -109,12 +99,12 @@ public class MatchTracker : MonoBehaviour
         markings.raycastTarget = false;
         markings.color = new Color(1f, 1f, 1f, 0.92f);
 
-        for (int i = 0; i < 5; i++)
+        for (int i = 0; i < TeamSize; i++)
         {
             home[i] = MakePlayer($"Home_{i}", HomeColor, i + 1, out homeRing[i], out homeNum[i]);
             away[i] = MakePlayer($"Away_{i}", AwayColor, i + 1, out awayRing[i], out awayNum[i]);
-            SetPos(home[i], HomeBase[i]);
-            SetPos(away[i], AwayBase[i]);
+            SetPos(home[i], Formation.Home(i));
+            SetPos(away[i], Formation.Away(i));
         }
 
         ball = MakeRect(pitch, "Ball", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Color.white);
@@ -143,6 +133,18 @@ public class MatchTracker : MonoBehaviour
         RefreshScore();
     }
 
+    // Seçilen takımların rengi ve dizilişi (mevki sırasıyla) sahadaki noktalara uygulanır
+    public void SetTeams(Color homeColor, PlayerData[] homeLineup, Color awayColor, PlayerData[] awayLineup)
+    {
+        for (int i = 0; i < TeamSize; i++)
+        {
+            home[i].Find("Fill").GetComponent<Image>().color = homeColor;
+            away[i].Find("Fill").GetComponent<Image>().color = awayColor;
+            homeNum[i].text = homeLineup[i].number.ToString();
+            awayNum[i].text = awayLineup[i].number.ToString();
+        }
+    }
+
     // Saha büyüklüğüne göre oyuncu, top, orta yuvarlak ve yazı boyutları
     void ApplySizes()
     {
@@ -157,7 +159,7 @@ public class MatchTracker : MonoBehaviour
         float dot = Mathf.Clamp(h * 0.07f, 16f, 42f);
         float ringW = Mathf.Max(2f, dot * 0.1f);
         int numSize = Mathf.RoundToInt(dot * 0.5f);
-        for (int i = 0; i < 5; i++)
+        for (int i = 0; i < TeamSize; i++)
         {
             if (home[i] != null) home[i].sizeDelta = new Vector2(dot, dot);
             if (away[i] != null) away[i].sizeDelta = new Vector2(dot, dot);
@@ -208,12 +210,12 @@ public class MatchTracker : MonoBehaviour
 
         // Oyuncular topun gittiği yere göre konumlanır: hücum eden takım blok halinde ileri çıkar,
         // topa en yakın oyuncu topu taşır; savunan takım kalesine çekilir, en yakın savunmacı baskı yapar.
-        var homeT = new Vector2[5];
-        var awayT = new Vector2[5];
-        for (int i = 0; i < 5; i++)
+        var homeT = new Vector2[TeamSize];
+        var awayT = new Vector2[TeamSize];
+        for (int i = 0; i < TeamSize; i++)
         {
-            homeT[i] = TeamTarget(HomeBase[i], i == 0, +1f, homeAttacks, ballTarget);
-            awayT[i] = TeamTarget(AwayBase[i], i == 0, -1f, !homeAttacks, ballTarget);
+            homeT[i] = TeamTarget(Formation.Home(i), i == 0, +1f, homeAttacks, ballTarget);
+            awayT[i] = TeamTarget(Formation.Away(i), i == 0, -1f, !homeAttacks, ballTarget);
         }
         var attT = homeAttacks ? homeT : awayT;
         var defT = homeAttacks ? awayT : homeT;
@@ -222,7 +224,7 @@ public class MatchTracker : MonoBehaviour
         defT[NearestOutfield(defT, ballTarget)] = ClampPitch(ballTarget + new Vector2(attDir * 0.045f, 0f));  // top ile kale arasında baskı
 
         float kp = 1f - Mathf.Exp(-4.5f * Time.unscaledDeltaTime);   // oyuncular toptan biraz yavaş, akıcı takip
-        for (int i = 0; i < 5; i++)
+        for (int i = 0; i < TeamSize; i++)
         {
             SetPos(home[i], Vector2.Lerp(home[i].anchorMin, homeT[i], kp));
             SetPos(away[i], Vector2.Lerp(away[i].anchorMin, awayT[i], kp));

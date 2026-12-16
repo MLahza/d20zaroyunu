@@ -5,8 +5,8 @@ using UnityEngine.UI;
 
 // Hamle akışı:
 //  1) Yerleştir: sırası gelen tarafın slotları ekrana ortalı bir overlay olarak açılır, kartlar dizilir.
-//  2) Zar: kartlar dizilince overlay aşağı kayıp sahadan çekilir, zar ortada belirir; ekranın her yerinden atılır.
-//  3) Sonuç: zar durunca overlay geri gelir, gelen slot vurgulanır; sonra yeni el dağıtılır.
+//  2) Zar: onaydan sonra kartlar küçülüp el konumuna düz sıra olarak iner, zar ortada belirir; ekranın her yerinden atılır.
+//  3) Sonuç: zar durunca kartlar ortaya gelir, gelen kart yükselir, diğerleri kararır; mesajdan sonra yeni el dağıtılır.
 [RequireComponent(typeof(MatchTurnManager))]
 public class DraftUIController : MonoBehaviour
 {
@@ -18,7 +18,7 @@ public class DraftUIController : MonoBehaviour
     public Text resultText;
     public Text warningText;
     public RectTransform deckPile;      // kart dağıtma efektinin başladığı nokta
-    public RectTransform slotOverlay;   // slotların bulunduğu ortadaki overlay
+    public SlotRowAnimator slotRow;     // slotların bulunduğu overlay ve hareketi
     public Text overlayTitle;
     public Button randomButton;
     public Button confirmButton;        // kartlar dizilince zara geçmek için onay
@@ -34,20 +34,20 @@ public class DraftUIController : MonoBehaviour
     bool matchOver;
     List<CardData> deck;
     Coroutine flowRoutine;
-    CanvasGroup overlayGroup;
+    int rolledSlot = -1;   // zarın geldiği slot
+    bool rolledSuccess;
     Phase phase = Phase.Placing;
     string message = "";
 
     // Tempo (saniye)
-    const float ResultPause = 1.0f;     // mesajdan sonra sonuç slotu overlay'de görünür kalır
-    const float DiceSnapWait = 0.3f;    // zar durunca yüzün öne dönmesi
+    const float ResultPause = 0.8f;     // gelen kart belli olduktan sonra, mesajdan önce
+    const float DiceSnapWait = 0.18f;   // zar durunca yüzün öne dönmesi
     const float DiceZoom = 2.4f;        // sonuç gösteriminde zar bu kadar büyür
-    const float DiceZoomTime = 0.4f;
-    const float DiceResultHold = 2f;    // büyütülmüş zar ekranda kalma süresi
-    const float DiceFadeTime = 0.25f;
+    const float DiceZoomTime = 0.2f;
+    const float DiceResultHold = 0.7f;  // büyütülmüş zar ekranda kalma süresi
+    const float DiceFadeTime = 0.12f;
     const float BannerHold = 1.7f;      // durum mesajı ekranda kalma süresi (golde daha uzun)
-    const float OverlaySlide = 0.5f;    // overlay kayma süresi
-    const float FilledPause = 0.5f;     // son kart konduktan sonra, overlay çekilmeden önce
+    const float FilledPause = 0.1f;     // ONAYLA'dan sonra, kartlar inmeden önce
     const float AIThinkTime = 1.4f;     // rakip kartlarına bakar
     const float AICardFly = 0.45f;      // rakip kartı elden slota uçar
     const float AICardGap = 0.8f;       // iki kart arası
@@ -91,8 +91,6 @@ public class DraftUIController : MonoBehaviour
         dice.OnThrown += HandleThrown;
         dice.OnResolved += HandleResolved;
 
-        overlayGroup = slotOverlay.GetComponent<CanvasGroup>();
-        if (overlayGroup == null) overlayGroup = slotOverlay.gameObject.AddComponent<CanvasGroup>();
         randomButton.onClick.AddListener(RandomPlace);
         if (confirmButton == null) confirmButton = CreateConfirmButton();
         confirmButton.onClick.AddListener(ConfirmPlacement);
@@ -129,7 +127,7 @@ public class DraftUIController : MonoBehaviour
         if (resultText == null) resultText = FindText("ResultText");
         if (warningText == null) warningText = FindText("WarningText");
         if (overlayTitle == null) overlayTitle = FindText("OverlayTitle");
-        if (slotOverlay == null) { var go = GameObject.Find("SlotOverlay"); if (go != null) slotOverlay = (RectTransform)go.transform; }
+        if (slotRow == null) slotRow = FindAnyObjectByType<SlotRowAnimator>();
         if (randomButton == null) { var go = GameObject.Find("RandomPlaceButton"); if (go != null) randomButton = go.GetComponent<Button>(); }
         if (confirmButton == null) { var go = GameObject.Find("ConfirmButton"); if (go != null) confirmButton = go.GetComponent<Button>(); }
         if (diceGroup == null && dice != null) diceGroup = dice.GetComponent<CanvasGroup>();
@@ -141,7 +139,7 @@ public class DraftUIController : MonoBehaviour
             if (s != null && s.manager == null) s.manager = manager;
 
         if (dice == null || possessionText == null || resultText == null) return false;
-        if (slotOverlay == null || randomButton == null || diceGroup == null || throwZone == null) return false;
+        if (slotRow == null || randomButton == null || diceGroup == null || throwZone == null) return false;
         foreach (var s in slotUIs) if (s == null) return false;
         foreach (var c in handCards) if (c == null) return false;
         foreach (var o in opponentCards) if (o == null) return false;
@@ -195,11 +193,11 @@ public class DraftUIController : MonoBehaviour
             foreach (var c in handCards)
                 if (c.Data != null && c.CurrentSlot == null) { canPlace = true; break; }
         randomButton.interactable = canPlace;
-        randomButton.gameObject.SetActive(playerTurn && !canConfirm);
+        randomButton.gameObject.SetActive(phase == Phase.Placing && playerTurn && flowRoutine == null && !canConfirm);
         confirmButton.gameObject.SetActive(canConfirm);
     }
 
-    // "ONAYLA": dizilim kesinleşir, overlay çekilir, zar belirir.
+    // "ONAYLA": dizilim kesinleşir, kartlar el konumuna iner, zar belirir.
     void ConfirmPlacement()
     {
         if (phase != Phase.Placing || manager.CurrentPossession != Possession.Player) return;
@@ -276,25 +274,6 @@ public class DraftUIController : MonoBehaviour
 
     // ----- Overlay ve zar -----
 
-    float OverlayHideOffset => ((RectTransform)slotOverlay.parent).rect.height * 0.85f;
-
-    IEnumerator SlideOverlay(bool show)
-    {
-        overlayGroup.blocksRaycasts = show;
-        float fromY = slotOverlay.anchoredPosition.y;
-        float toY = show ? 0f : -OverlayHideOffset;
-        float fromA = overlayGroup.alpha, toA = show ? 1f : 0f;
-        for (float t = 0f; t < OverlaySlide; t += Time.unscaledDeltaTime)
-        {
-            float k = Mathf.SmoothStep(0f, 1f, t / OverlaySlide);
-            slotOverlay.anchoredPosition = new Vector2(slotOverlay.anchoredPosition.x, Mathf.Lerp(fromY, toY, k));
-            overlayGroup.alpha = Mathf.Lerp(fromA, toA, show ? Mathf.Min(1f, k * 2f) : Mathf.Max(0f, k * 2f - 1f));
-            yield return null;
-        }
-        slotOverlay.anchoredPosition = new Vector2(slotOverlay.anchoredPosition.x, toY);
-        overlayGroup.alpha = toA;
-    }
-
     void SetDiceVisible(bool visible)
     {
         diceGroup.alpha = visible ? 1f : 0f;
@@ -306,7 +285,7 @@ public class DraftUIController : MonoBehaviour
     {
         dice.ResetToCenter();
         SetDiceVisible(true);
-        const float d = 0.25f;
+        const float d = 0.15f;
         for (float t = 0f; t < d; t += Time.unscaledDeltaTime)
         {
             float k = t / d;
@@ -317,12 +296,12 @@ public class DraftUIController : MonoBehaviour
         dice.transform.localScale = Vector3.one;
     }
 
-    // Kartlar dizildi: overlay aşağı çekilir, zar belirir. auto = rakip zarı kendisi atar.
+    // Kartlar dizildi: sıra sahibinin el konumuna iner, zar belirir. auto = rakip zarı kendisi atar.
     IEnumerator ToRolling(bool auto)
     {
         CardDragDrop.DragLocked = true;
         yield return new WaitForSeconds(FilledPause);
-        yield return SlideOverlay(false);
+        yield return slotRow.ToHand(manager.CurrentPossession);
         phase = Phase.Rolling;
         yield return PopDice();
         if (auto)
@@ -398,7 +377,8 @@ public class DraftUIController : MonoBehaviour
 
     void HandleDiceRolled(int roll, int slotIndex, bool success)
     {
-        if (slotIndex >= 0) slotUIs[slotIndex].SetHighlight(success);
+        rolledSlot = slotIndex;   // vurgu, kartlar ortaya gelince yapılır (AfterRoll)
+        rolledSuccess = success;
 
         string who = manager.CurrentPossession == Possession.Player ? "Sen" : "Rakip";
         var card = slotIndex >= 0 ? manager.slots[slotIndex].currentCard : null;
@@ -437,8 +417,7 @@ public class DraftUIController : MonoBehaviour
         flowRoutine = StartCoroutine(AfterRoll());
     }
 
-    // Zar durdu: değer görünsün, zar kaybolsun, overlay sonuçla geri gelsin, sonra yeni el.
-    // Zar durdu: ekranın ortasına kayıp büyür, 2 sn okunur, sonra solar.
+    // Zar durdu: ekranın ortasına kayıp büyür, kısa süre okunur, sonra solar.
     IEnumerator ShowDiceResult()
     {
         yield return new WaitForSeconds(DiceSnapWait);
@@ -458,9 +437,14 @@ public class DraftUIController : MonoBehaviour
         phase = Phase.Result;
         CardDragDrop.DragLocked = true;
         yield return ShowDiceResult();
-        yield return ShowBanner(message, message.Contains("GOOOL") ? BannerHold + 0.8f : BannerHold);
-        yield return SlideOverlay(true);
+        yield return slotRow.ToCenter();
+        if (rolledSlot >= 0)
+        {
+            slotUIs[rolledSlot].SetHighlight(rolledSuccess);
+            yield return slotRow.Reveal(rolledSlot);
+        }
         yield return new WaitForSeconds(ResultPause);
+        yield return ShowBanner(message, message.Contains("GOOOL") ? BannerHold + 0.8f : BannerHold);
 
         if (manager.TimeUp) { yield return EndMatch(); yield break; }   // süre doldu: son hamle oynandı, maç biter
         if (manager.HalfTimePending) yield return HalfTime();   // 45:00: oynanan hamle bitti, devre arası
@@ -488,7 +472,7 @@ public class DraftUIController : MonoBehaviour
         phase = Phase.Result;
         CardDragDrop.DragLocked = true;
         foreach (var c in handCards) c.ShowBack();
-        yield return SlideOverlay(false);
+        yield return slotRow.FadeOut();
 
         int a = manager.ScorePlayer, b = manager.ScoreOpponent;
         string res = a > b ? "<color=#7CFC8A>KAZANDIN!</color>" : a < b ? "<color=#ff6a5a>KAYBETTİN</color>" : "<color=#FFD84D>BERABERE</color>";
@@ -549,6 +533,7 @@ public class DraftUIController : MonoBehaviour
         bool playerTurn = manager.CurrentPossession == Possession.Player;
 
         foreach (var s in slotUIs) { s.ClearOccupant(); s.ClearHighlight(); }
+        slotRow.ClearReveal();
 
         for (int i = 0; i < handCards.Length; i++)
         {

@@ -22,6 +22,7 @@ public class SlotUI : MonoBehaviour, IDropHandler
 
     public Image frame;   // çerçeve: boşken kesikli, doluyken düz (sprite'lar UIArt'tan)
     public UIArt art;
+    public Image shade;   // zar başka slota gelince kartı karartan katman
 
     Color? highlight;
     bool aiOccupied;
@@ -88,6 +89,12 @@ public class SlotUI : MonoBehaviour, IDropHandler
     {
         highlight = success ? HitSuccess : HitFail;
         Refresh();
+    }
+
+    public void SetShade(float alpha)
+    {
+        shade.transform.SetAsLastSibling();   // slota sonradan giren kartın üstünde kalsın
+        shade.color = new Color(0f, 0f, 0f, alpha);
     }
 
     public void ClearHighlight()
