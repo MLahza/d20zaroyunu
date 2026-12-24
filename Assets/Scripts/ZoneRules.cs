@@ -6,6 +6,7 @@ public static class ZoneRules
     public static bool Fits(CardData card, PlayState s)
     {
         if (card == null || card.isNegative) return false;
+        if (!MoraleRules.CanAfford(card, s)) return false;
         if (card.setPiece != s.setPiece) return false;   // duran topta sadece o duran topun kartları
         if (card.zones.Length > 0 && System.Array.IndexOf(card.zones, s.zone) < 0) return false;
         if (card.ball == BallReq.Ground && s.ball != BallHeight.Ground) return false;

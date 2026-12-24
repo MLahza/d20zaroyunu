@@ -40,10 +40,14 @@ public class OpponentCardUI : MonoBehaviour
         else view.Show(card);
     }
 
+    // Moral yetmeyen kart zar sırasında elden kaybolur; ResetToHome geri getirir
+    public void Hide() => gameObject.SetActive(false);
+
     // Elindeki yerine (yelpaze) geri döner
     public void ResetToHome()
     {
         SaveHome();
+        gameObject.SetActive(true);
         StopAllCoroutines();
         rt.SetParent(homeParent, false);
         rt.anchorMin = homeAnchorMin;

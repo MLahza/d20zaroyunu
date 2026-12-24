@@ -16,10 +16,12 @@ public class PreMatchFlow : MonoBehaviour
     void Start()
     {
         teamSelect.OnTeamChosen += OpenTactics;
-        tactics.OnBack += () => ShowTactics(false);
+        tactics.OnBack += BackToTeams;
         tactics.OnLineupReady += StartMatch;
         ShowTactics(false);
     }
+
+    void BackToTeams() => ShowTactics(false);
 
     void ShowTactics(bool show)
     {
@@ -31,7 +33,7 @@ public class PreMatchFlow : MonoBehaviour
     {
         playerTeam = team;
         ShowTactics(true);
-        tactics.Open(team);
+        tactics.Open(team, new PlayerData[Formation.Size], "MAÇA BAŞLA");
     }
 
     // Rakip, kalan takımlardan rastgele seçilir
@@ -40,7 +42,13 @@ public class PreMatchFlow : MonoBehaviour
         var others = teamSelect.teams.Where(t => t != playerTeam).ToArray();
         var opponent = others[Random.Range(0, others.Length)];
 
-        tracker.SetTeams(playerTeam.color, lineup, opponent.color, opponent.players.ToArray());
+        // Taktik ekranını devre arasında HalfTimeFlow kullanır
+        tactics.OnBack -= BackToTeams;
+        tactics.OnLineupReady -= StartMatch;
+        tactics.gameObject.SetActive(false);
+
+        manager.SetTeams(new MatchTeam(playerTeam, lineup), new MatchTeam(opponent, opponent.players.ToArray()));
+        tracker.SetTeams(manager.PlayerTeam, manager.OpponentTeam);
         scoreBoard.SetTeams(playerTeam, opponent);
         manager.enabled = true;
         match.enabled = true;

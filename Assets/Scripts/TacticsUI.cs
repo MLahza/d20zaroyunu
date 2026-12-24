@@ -10,6 +10,7 @@ public class TacticsUI : MonoBehaviour
     public PlayerRowUI[] rows;
     public StatBars teamBars;
     public Button startButton, backButton;
+    public Text startText;
 
     public event Action<PlayerData[]> OnLineupReady;
     public event Action OnBack;
@@ -24,10 +25,12 @@ public class TacticsUI : MonoBehaviour
         backButton.onClick.AddListener(() => OnBack?.Invoke());
     }
 
-    public void Open(TeamData newTeam)
+    // current: başlangıç dizilişi (boş mevkiler null). Verilen dizi değiştirilmez, onayda yenisi bildirilir.
+    public void Open(TeamData newTeam, PlayerData[] current, string confirmLabel)
     {
         team = newTeam;
-        lineup = new PlayerData[Formation.Size];
+        lineup = (PlayerData[])current.Clone();
+        startText.text = confirmLabel;
         title.text = $"TAKTİK · {team.teamName}";
         for (int i = 0; i < rows.Length; i++) rows[i].Show(team.players[i], team.color);
         Refresh();

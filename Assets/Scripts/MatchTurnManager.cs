@@ -11,6 +11,24 @@ public class MatchTurnManager : MonoBehaviour
 
     public Possession CurrentPossession { get; private set; } = Possession.Player;
 
+    // Takımlar (diziliş, konuşma etkisi); maç başlarken PreMatchFlow verir
+    public MatchTeam PlayerTeam { get; private set; }
+    public MatchTeam OpponentTeam { get; private set; }
+    MatchTeam Attacker => CurrentPossession == Possession.Player ? PlayerTeam : OpponentTeam;
+    MatchTeam Defender => CurrentPossession == Possession.Player ? OpponentTeam : PlayerTeam;
+
+    public void SetTeams(MatchTeam player, MatchTeam opponent)
+    {
+        PlayerTeam = player;
+        OpponentTeam = opponent;
+    }
+
+    // Takım morali (mana): topun bölgesine göre
+    public int MoraleOf(Possession side) => side == CurrentPossession ? MoraleRules.Attacker(State.zone) : MoraleRules.Defender(State.zone);
+
+    // Moral yetmiyor: kart elde kilitli kalır, slota konamaz
+    public bool IsLocked(CardData card) => !MoraleRules.CanAfford(card, State);
+
     public CardSlot[] slots = new CardSlot[HandSize];
     public List<CardData> deck = new List<CardData>();
     public List<CardData> setPieceCards = new List<CardData>();
@@ -93,30 +111,23 @@ public class MatchTurnManager : MonoBehaviour
         if (deck.Count == 0) return;
 
         // Duruma göre dağıtım: normal oyunda 3 uyumlu + 1 güvenli + 1 risk, duran topta o duran topun kartları.
-        foreach (var c in HandDealer.Deal(deck, setPieceCards, State, HandSize))
+        foreach (var c in HandDealer.Deal(deck, setPieceCards, State, HandSize, Attacker))
             hand.Add(Instantiate(c));
 
-        Debug.Log($"[El] {State.Describe()} | {hand.Count} kart: {string.Join(", ", hand.ConvertAll(c => c.cardName + (ZoneRules.Fits(c, State) ? "" : c.isNegative ? " (olumsuz)" : " (uyumsuz)")))}");
+        Debug.Log($"[El] {State.Describe()} | {hand.Count} kart: {string.Join(", ", hand.ConvertAll(c => c.cardName + (ZoneRules.Fits(c, State) ? "" : c.isNegative ? " (olumsuz)" : IsLocked(c) ? " (kilitli)" : " (uyumsuz)")))}");
     }
 
     public bool PlaceCard(CardData card, int slotIndex)
     {
-        if (slotIndex < 0 || slotIndex >= HandSize || !hand.Contains(card)) return false;
+        if (slotIndex < 0 || slotIndex >= HandSize || !hand.Contains(card) || IsLocked(card)) return false;
         if (!slots[slotIndex].TryPlaceCard(card)) return false;
 
         hand.Remove(card);
         return true;
     }
 
-    public bool AllSlotsFilled
-    {
-        get
-        {
-            for (int i = 0; i < slots.Length; i++)
-                if (slots[i].currentCard == null) return false;
-            return true;
-        }
-    }
+    // Kilitli olmayan bütün kartlar slotlarda; kilitli kart kadar slot boş kalır
+    public bool AllPlayablePlaced => hand.TrueForAll(IsLocked);
 
     public bool RemoveCardFromSlot(int slotIndex)
     {
@@ -135,6 +146,8 @@ public class MatchTurnManager : MonoBehaviour
         CardSlot slot = FindSlot(roll);
         var card = slot != null ? slot.currentCard : null;
 
+        var actor = Attacker.Lineup[Formation.PlayerAt(State)];   // kartı oynayan oyuncu
+
         // Olumsuz kart: başarısız sayılır ve kartın cezası uygulanır.
         if (card != null && card.isNegative)
         {
@@ -151,11 +164,13 @@ public class MatchTurnManager : MonoBehaviour
 
         if (!success) { LoseBall(); return; }
 
-        if (card.IsShot) { ResolveShot(card); return; }
+        if (card.IsShot) { ResolveShot(card, actor); return; }
 
         // Başarılı pas/asist: top ilerler. Rakip bazen faulle durdurur.
-        if (ComboRules.IsCombo(card, State)) OnMatchEvent?.Invoke($"<color=#7CFC8A>KOMBO!</color> {State.lastCard} → {card.cardName}");
+        if (ComboRules.IsCombo(card, State))
+            OnMatchEvent?.Invoke($"<color=#7CFC8A>KOMBO!</color> {State.lastCard} → {card.cardName}");
         var next = ZoneRules.Apply(card, State);
+        if (next.passStreak > State.passStreak && UnityEngine.Random.value < Attacker.Talk.pressureResist) next.passStreak = State.passStreak;
         if (next.zone == Zone.FinalAttack && next.ball != BallHeight.Air && UnityEngine.Random.value < BoxFoulChance)
         {
             next.setPiece = SetPiece.Penalty;
@@ -169,7 +184,7 @@ public class MatchTurnManager : MonoBehaviour
             next.ball = BallHeight.Ground;
             OnMatchEvent?.Invoke("Rakip faul yaptı: tehlikeli serbest vuruş!");
         }
-        if (next.setPiece == SetPiece.None)
+        if (next.setPiece == SetPiece.None && next.passStreak > State.passStreak)
         {
             if (next.passStreak == HandDealer.PressureHigh) OnMatchEvent?.Invoke("<color=#FFB347>Rakip baskıyı artırıyor!</color> Araya girme riski yükseldi.");
             else if (next.passStreak == HandDealer.PressureMax) OnMatchEvent?.Invoke("<color=#FF6A5A>Yoğun pres!</color> Top kaybı riski çok yüksek.");
@@ -189,9 +204,9 @@ public class MatchTurnManager : MonoBehaviour
         SwitchPossession(Other(CurrentPossession), start);
     }
 
-    void ResolveShot(CardData card)
+    void ResolveShot(CardData card, PlayerData shooter)
     {
-        var outcome = ShotRules.Resolve(card, State);
+        var outcome = ShotRules.Resolve(card, State, Attacker.ShotBonus(Defender));
         Debug.Log($"[Şut] {card.cardName} → {outcome}");
         OnShotResolved?.Invoke(outcome);
 
@@ -200,6 +215,7 @@ public class MatchTurnManager : MonoBehaviour
             case ShotOutcome.Goal:
                 if (CurrentPossession == Possession.Player) ScorePlayer++; else ScoreOpponent++;
                 OnGoalScored?.Invoke();
+                OnMatchEvent?.Invoke($"Golü atan: {shooter.playerName}");
                 SwitchPossession(Other(CurrentPossession), PlayState.Kickoff);   // santra
                 break;
 

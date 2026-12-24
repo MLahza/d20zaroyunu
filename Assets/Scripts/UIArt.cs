@@ -18,4 +18,5 @@ public class UIArt : ScriptableObject
     [Header("Takım ve Taktik Ekranı")]
     public Sprite playerDot;         // oyuncu yuvarlağı (takım rengiyle boyanır)
     public Sprite tacticsPitch;      // taktik ekranının sahası
+    public Sprite lockerRoom;        // soyunma odası arka planı
 }

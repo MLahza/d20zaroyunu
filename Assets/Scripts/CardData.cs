@@ -10,6 +10,7 @@ public class CardData : ScriptableObject
     [TextArea] public string description;
     public CardType cardType;
     public int powerValue;
+    public int moraleCost;        // oynamak için gereken takım morali (MoraleRules); olumsuz kartta 0
     public Sprite art;            // kart görseli (placeholder; boşsa kodla çizilen şema)
 
     [Header("Nerede oynanır")]

@@ -15,6 +15,9 @@ public class CardDragDrop : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
     public static bool DragLocked;
     public static System.Func<CardData, bool> PlayableCheck;   // elde: kart topun durumuna uyuyor mu
 
+    public static System.Func<CardData, bool> LockCheck;       // takımın morali karta yetmiyor mu
+    public bool Locked => Data != null && LockCheck != null && LockCheck(Data);
+
     bool dragging;
 
     Quaternion homeRotation;
@@ -99,7 +102,8 @@ public class CardDragDrop : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
         else
         {
             view.Show(data);
-            if (!data.isNegative && PlayableCheck != null) view.SetPlayable(PlayableCheck(data));
+            if (LockCheck != null && LockCheck(data)) view.SetLocked();
+            else if (!data.isNegative && PlayableCheck != null) view.SetPlayable(PlayableCheck(data));
         }
         for (float t = 0f; t < flip; t += Time.unscaledDeltaTime)
         {
@@ -114,7 +118,7 @@ public class CardDragDrop : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
 
     public void OnBeginDrag(PointerEventData eventData)
     {
-        if (Data == null || DragLocked) { eventData.pointerDrag = null; return; }
+        if (Data == null || DragLocked || Locked) { eventData.pointerDrag = null; return; }
 
         StopAllCoroutines();
         dragging = true;
@@ -154,6 +158,13 @@ public class CardDragDrop : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
         group.blocksRaycasts = true;
         group.alpha = 1f;
         if (!DroppedOnSlot) ResetToHome();
+    }
+
+    // Kilitli kart zar sırasında elden kaybolur; ResetToHome geri getirir
+    public void Hide()
+    {
+        group.alpha = 0f;
+        group.blocksRaycasts = false;
     }
 
     public void SnapTo(SlotUI slot)

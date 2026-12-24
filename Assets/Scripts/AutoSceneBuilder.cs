@@ -11,6 +11,7 @@ public static class AutoSceneBuilder
     const string UIArtPath = "Assets/Art/UIArt.asset";
     const string CardArtPath = "Assets/Art/CardArtSet.asset";
     static CardArtSet cardArt;
+    static Sprite dotSprite;   // moral noktaları ve kart bedeli rozeti
 
     [MenuItem("Tools/Setup Full Game Scene")]
     public static void SetupFullGameScene()
@@ -18,6 +19,7 @@ public static class AutoSceneBuilder
         font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         var art = AssetDatabase.LoadAssetAtPath<UIArt>(UIArtPath);
         if (art == null) { Debug.LogError($"UIArt bulunamadı: {UIArtPath}"); return; }
+        dotSprite = art.playerDot;
         cardArt = AssetDatabase.LoadAssetAtPath<CardArtSet>(CardArtPath);
         if (cardArt == null) { Debug.LogError($"CardArtSet bulunamadı: {CardArtPath}"); return; }
 
@@ -191,6 +193,10 @@ public static class AutoSceneBuilder
         board.art = art;
         board.Build();
 
+        // Takım moralleri: skor tabelasının iki yanında
+        BuildMoraleBar(root, manager, Possession.Player, new Vector2(0.125f, 0.782f), new Vector2(0.265f, 0.845f));
+        BuildMoraleBar(root, manager, Possession.Opponent, new Vector2(0.735f, 0.782f), new Vector2(0.875f, 0.845f));
+
         // Oyuncunun eli: altta, hafif binen yelpaze (elde tutma görünümü)
         const float hStep = 0.056f;
         for (int i = 0; i < 5; i++)
@@ -254,6 +260,10 @@ public static class AutoSceneBuilder
         flow.match = ctrl;
         flow.tracker = tracker;
         flow.scoreBoard = board;
+        var halfTime = flow.GetComponent<HalfTimeFlow>();
+        halfTime.manager = manager;
+        halfTime.tracker = tracker;
+        ctrl.halfTime = halfTime;
         manager.enabled = false;
         ctrl.enabled = false;
 
@@ -265,6 +275,25 @@ public static class AutoSceneBuilder
         var scenesList = new System.Collections.Generic.List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
         scenesList.RemoveAll(s => s.path.EndsWith("MatchTracker.unity"));
         EditorBuildSettings.scenes = scenesList.ToArray();
+    }
+
+    static void BuildMoraleBar(RectTransform root, MatchTurnManager manager, Possession side, Vector2 aMin, Vector2 aMax)
+    {
+        var rt = Part(root, $"Morale_{side}", aMin, aMax, new Color(0.05f, 0.08f, 0.14f, 0.92f));
+        var bar = rt.gameObject.AddComponent<MoraleBarUI>();
+        bar.manager = manager;
+        bar.side = side;
+        bar.label = Label(rt, "Label", "MORAL 5", 26, new Vector2(0f, 0.46f), Vector2.one, TextAnchor.MiddleCenter);
+        bar.label.fontStyle = FontStyle.Bold;
+        bar.pips = new Image[MoraleRules.Max];
+        for (int i = 0; i < bar.pips.Length; i++)
+        {
+            float x = (i + 0.5f) / bar.pips.Length * 0.9f + 0.05f;
+            var pip = Part(rt, $"Pip_{i}", new Vector2(x, 0.26f), new Vector2(x, 0.26f), Color.white);
+            pip.sizeDelta = new Vector2(20f, 20f);
+            bar.pips[i] = pip.GetComponent<Image>();
+            bar.pips[i].sprite = dotSprite;
+        }
     }
 
     static RectTransform BuildDeck(RectTransform root)
@@ -330,7 +359,7 @@ public static class AutoSceneBuilder
         view.front = front.gameObject;
 
         var nameBar = Part(front, "NameBar", new Vector2(0f, 0.86f), Vector2.one, new Color(0.18f, 0.18f, 0.26f, 1f));
-        view.nameText = Label(nameBar, "Name", "", Mathf.RoundToInt(16 * fs), new Vector2(0.04f, 0f), new Vector2(0.96f, 1f), TextAnchor.MiddleCenter);
+        view.nameText = Label(nameBar, "Name", "", Mathf.RoundToInt(16 * fs), new Vector2(0.24f, 0f), new Vector2(0.97f, 1f), TextAnchor.MiddleCenter);
         view.nameText.fontStyle = FontStyle.Bold;
         BestFit(view.nameText, 9, Mathf.RoundToInt(16 * fs));
 
@@ -349,6 +378,14 @@ public static class AutoSceneBuilder
         view.powerText.color = new Color(1f, 0.85f, 0.3f, 1f);
         view.powerText.fontStyle = FontStyle.Bold;
         BestFit(view.powerText, 8, Mathf.RoundToInt(14 * fs));
+
+        // Moral bedeli: sol üst köşede yuvarlak rozet
+        view.costBadge = Part(front, "CostBadge", new Vector2(-0.07f, 0.83f), new Vector2(0.23f, 1.04f), Color.white).GetComponent<Image>();
+        view.costBadge.sprite = dotSprite;
+        view.costBadge.preserveAspect = true;
+        view.costText = Label(view.costBadge.transform, "Cost", "", Mathf.RoundToInt(22 * fs), Vector2.zero, Vector2.one, TextAnchor.MiddleCenter);
+        view.costText.fontStyle = FontStyle.Bold;
+        BestFit(view.costText, 8, Mathf.RoundToInt(22 * fs));
 
         var back = Part(card, "Back", Vector2.zero, Vector2.one, new Color(0.15f, 0.2f, 0.45f, 1f));
         back.offsetMin = new Vector2(5f, 5f);

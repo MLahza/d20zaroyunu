@@ -12,7 +12,7 @@ public static class CardInfo
         if (c.isSetPiece) return "Normal destede yoktur. Korner, serbest vuruş, penaltı ya da taç olunca el sadece o duran topun kartlarından oluşur.";
         if (c.isNegative) return "Elde risk kartı olarak gelir ve slota konmak zorundadır. Zar onun slotuna gelirse cezası uygulanır.";
         if (c.cardType == CardType.Pass) return "Topu ilerletir ya da güvende tutar. Atağı kurmanın temeli.";
-        if (c.cardType == CardType.Assist) return "Topu ileri atak bölgesine taşır, şut kartlarına zemin hazırlar.";
+        if (c.cardType == CardType.Assist) return "Topu forvet sahasına taşır, şut kartlarına zemin hazırlar.";
         return "Şut kartı: başarılı olursa gol ihtimaline göre sonuçlanır (gol, kurtarış, korner, direk ya da aut).";
     }
 
@@ -22,7 +22,7 @@ public static class CardInfo
         var sb = new System.Text.StringBuilder();
         const string H = "<color=#FFD84D><b>", E = "</b></color>";
         sb.Append($"<size=44><b>{c.cardName}</b></size>\n<color=#9FC3FF>{CategoryName(c)}</color>");
-        if (!c.isNegative) sb.Append($"   ·   GÜÇ {c.powerValue}");
+        if (!c.isNegative) sb.Append($"   ·   GÜÇ {c.powerValue}   ·   MORAL {c.moraleCost}");
         sb.Append($"\n\n{c.description}\n\n{H}Kategori{E}\n{CategoryInfo(c)}\n\n");
 
         if (c.isNegative)
@@ -35,7 +35,7 @@ public static class CardInfo
             return sb.ToString();
         }
 
-        sb.Append($"{H}Nerede kullanılır{E}\n{Where(c)}\n\n{H}Ne yapar{E}\n{What(c)}");
+        sb.Append($"{H}Nerede kullanılır{E}\n{Where(c)}\nEn az {c.moraleCost} moral gerekir.\n\n{H}Ne yapar{E}\n{What(c)}");
         if (c.comboFrom.Length > 0)
             sb.Append($"\n\n{H}Kombo{E}\n{string.Join(", ", c.comboFrom)} kartından sonra: +{ComboRules.PowerBonus} güç" + (c.IsShot ? $", gol ihtimali +%{Mathf.RoundToInt(ComboRules.XgBonus * 100f)}." : ", rakip baskısı sıfırlanır."));
         sb.Append($"\n\n{H}Sıklık{E}\n{(c.weight >= 5 ? "Sık görülür" : c.weight >= 3 ? "Orta sıklıkta" : "Nadir")}.");
@@ -56,7 +56,7 @@ public static class CardInfo
     static string What(CardData c)
     {
         if (c.IsShot) return $"Kaleye şut: gol ihtimali %{Mathf.RoundToInt(c.xg * 100f)}.";
-        string zone = c.zoneMove == ZoneMove.Stay ? "aynı bölgede kalır" : c.zoneMove == ZoneMove.Next ? "bir bölge ilerler" : $"{PlayState.ZoneName(c.zoneTarget).ToLower()} bölgesine gider";
+        string zone = c.zoneMove == ZoneMove.Stay ? "aynı bölgede kalır" : c.zoneMove == ZoneMove.Next ? "bir bölge ilerler" : $"{PlayState.ZoneName(c.zoneTarget).ToLower()} bölümüne gider";
         string lane = c.laneMove == LaneMove.Center ? ", merkeze" : c.laneMove == LaneMove.Wing ? ", kanada" : c.laneMove == LaneMove.Switch ? ", diğer kanada" : c.laneMove == LaneMove.Drift ? ", kulvar değişebilir" : "";
         string s = $"Top {zone}{lane}; top {(c.ballOut == BallHeight.Air ? "havada" : "yerde")}.";
         if (c.forward) s += "\nİleri pas: sonrasında ofsayt riski doğar.";

@@ -1,5 +1,5 @@
 // Topun sahadaki durumu: hangi bölgede, hangi kulvarda, yerde mi havada mı, duran top var mı.
-// Bölgeler hücum eden takıma göre: 0 Savunma → 4 İleri Atak (rakip ceza sahası).
+// Bölgeler hücum eden takıma göre: 0 Kale → 4 Forvet sahası (rakip ceza sahası).
 public enum Zone { Defense, DefensiveMid, Midfield, Attack, FinalAttack }
 public enum Lane { Left, Center, Right }
 public enum BallHeight { Ground, Air }
@@ -30,11 +30,11 @@ public struct PlayState
     {
         switch (z)
         {
-            case Zone.Defense: return "Savunma";
-            case Zone.DefensiveMid: return "Ön savunma";
+            case Zone.Defense: return "Kale";
+            case Zone.DefensiveMid: return "Defans";
             case Zone.Midfield: return "Orta saha";
-            case Zone.Attack: return "Atak bölgesi";
-            default: return "İleri atak";
+            case Zone.Attack: return "Hücum sahası";
+            default: return "Forvet sahası";
         }
     }
 

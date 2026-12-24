@@ -10,7 +10,7 @@ public class MatchTracker : MonoBehaviour
     static readonly Vector2 ScoreMin = new Vector2(0f, 0.825f), ScoreMax = new Vector2(1f, 1f);
 
     const int TeamSize = Formation.Size;   // takım başına oyuncu; ilki kaleci. Sol takım = sen, sağ takım = rakip.
-    static readonly float[] ZoneX = { 0.12f, 0.30f, 0.50f, 0.70f, 0.88f };   // hücum eden takıma göre 5 bölgenin top konumu (bölge adları sahada yazılmaz)
+    static readonly float[] ZoneX = { 0.10f, 0.30f, 0.50f, 0.70f, 0.90f };   // hücum eden takıma göre 5 eşit bloğun ortası (bölge adları sahada yazılmaz)
     static readonly float[] LaneY = { 0.82f, 0.5f, 0.18f };            // sol kanat / merkez / sağ kanat (hücum yönüne göre)
 
     static readonly Color HomeColor = new Color(0.25f, 0.55f, 1f);
@@ -24,6 +24,7 @@ public class MatchTracker : MonoBehaviour
     readonly Outline[] homeRing = new Outline[TeamSize];
     readonly Outline[] awayRing = new Outline[TeamSize];
     RectTransform ball;
+    RectTransform zoneBlock;           // topun olduğu saha bloğu, hafif parlak
     RawImage markings;                 // saha çizgileri: saha boyutuna göre koddan çizilen doku
     readonly Text[] homeNum = new Text[TeamSize];
     readonly Text[] awayNum = new Text[TeamSize];
@@ -84,6 +85,14 @@ public class MatchTracker : MonoBehaviour
         pitchImg.sprite = StripeSprite();
         pitchImg.type = Image.Type.Simple;
 
+        // 5 eşit blok: aralarında soluk çizgi, topun olduğu blok hafif parlak
+        zoneBlock = MakeRect(pitch, "ZoneBlock", Vector2.zero, Vector2.one, new Color(1f, 1f, 0.6f, 0.13f));
+        for (int i = 1; i < ZoneX.Length; i++)
+        {
+            float x = i / (float)ZoneX.Length;
+            MakeRect(pitch, $"ZoneLine_{i}", new Vector2(x - 0.001f, 0f), new Vector2(x + 0.001f, 1f), new Color(1f, 1f, 1f, 0.25f));
+        }
+
         // Kaleler (çizginin dışında, filelerle)
         BuildGoal("Goal_Left", true);
         BuildGoal("Goal_Right", false);
@@ -134,14 +143,14 @@ public class MatchTracker : MonoBehaviour
     }
 
     // Seçilen takımların rengi ve dizilişi (mevki sırasıyla) sahadaki noktalara uygulanır
-    public void SetTeams(Color homeColor, PlayerData[] homeLineup, Color awayColor, PlayerData[] awayLineup)
+    public void SetTeams(MatchTeam homeTeam, MatchTeam awayTeam)
     {
         for (int i = 0; i < TeamSize; i++)
         {
-            home[i].Find("Fill").GetComponent<Image>().color = homeColor;
-            away[i].Find("Fill").GetComponent<Image>().color = awayColor;
-            homeNum[i].text = homeLineup[i].number.ToString();
-            awayNum[i].text = awayLineup[i].number.ToString();
+            home[i].Find("Fill").GetComponent<Image>().color = homeTeam.Data.color;
+            away[i].Find("Fill").GetComponent<Image>().color = awayTeam.Data.color;
+            homeNum[i].text = homeTeam.Lineup[i].number.ToString();
+            awayNum[i].text = awayTeam.Lineup[i].number.ToString();
         }
     }
 
@@ -192,8 +201,12 @@ public class MatchTracker : MonoBehaviour
 
         Possession att = goalShown ? goalBy : manager.CurrentPossession;
         var state = manager.State;
-        int phase = goalShown ? 4 : (int)state.zone;   // 0-4: savunma → ileri atak
+        int phase = goalShown ? 4 : (int)state.zone;   // 0-4: kale → forvet sahası
         bool homeAttacks = att == Possession.Player;
+
+        int block = homeAttacks ? phase : ZoneX.Length - 1 - phase;
+        zoneBlock.anchorMin = new Vector2(block / (float)ZoneX.Length, 0f);
+        zoneBlock.anchorMax = new Vector2((block + 1) / (float)ZoneX.Length, 1f);
 
         // Top: gerçek konumu (bölge + kulvar), gol anında kalede.
         float bx = goalShown ? 0.975f : ZoneX[phase];

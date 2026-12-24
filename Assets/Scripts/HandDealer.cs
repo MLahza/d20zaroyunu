@@ -9,7 +9,7 @@ public static class HandDealer
     public const int PressureHigh = 3;   // bu kadar pastan sonra rakip baskıyı artırır (2 risk kartı)
     public const int PressureMax = 5;    // yoğun pres (3 risk kartı)
 
-    public static List<CardData> Deal(List<CardData> deck, List<CardData> setPieces, PlayState s, int size)
+    public static List<CardData> Deal(List<CardData> deck, List<CardData> setPieces, PlayState s, int size, MatchTeam team)
     {
         var hand = new List<CardData>(size);
 
@@ -29,12 +29,13 @@ public static class HandDealer
 
         int pressure = s.passStreak;
         int riskCount = 1 + (pressure >= PressureHigh ? 1 : 0) + (pressure >= PressureMax ? 1 : 0);   // 1, 2, 3
+        if (Random.value < team.Talk.extraRisk) riskCount = Mathf.Min(riskCount + 1, 3);   // devre arası konuşması
         int compatCount = 4 - riskCount;                                                                // 3, 2, 1
         float negChance = Mathf.Min(0.95f, RiskIsNegativeChance + 0.1f * pressure);
 
         // kombo yapan kartlar öne alınır: zincir kurma şansı
         for (int i = 0; i < compatCount && compatible.Count > 0; i++)
-            hand.Add(PickFrom(attacking, c => Weight(c) * (ComboRules.IsCombo(c, s) ? 2f : 1f), hand) ?? Pick(compatible, Weight, hand));
+            hand.Add(PickFrom(attacking, c => Weight(c) * (ComboRules.IsCombo(c, s) ? 2f + team.Talk.comboWeight : 1f), hand) ?? Pick(compatible, Weight, hand));
 
         if (safe.Count > 0) hand.Add(Pick(safe, Weight, hand));
         else if (compatible.Count > 0) hand.Add(Pick(compatible, Weight, hand));

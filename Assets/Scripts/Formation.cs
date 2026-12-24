@@ -21,6 +21,16 @@ public static class Formation
     public static Vector2 Home(int i) => Spots[i];
     public static Vector2 Away(int i) => Vector2.one - Spots[i];
 
+    // Topun olduğu yerde oynayan mevki (kartı oynayan / şutu çeken oyuncu)
+    public static int PlayerAt(PlayState s)
+    {
+        if (s.setPiece == SetPiece.Corner || s.setPiece == SetPiece.Penalty) return 6;
+        if (s.zone <= Zone.DefensiveMid) return s.lane == Lane.Left ? 1 : s.lane == Lane.Right ? 3 : 2;
+        if (s.lane == Lane.Left) return 4;
+        if (s.lane == Lane.Right) return 5;
+        return s.zone == Zone.Midfield ? Random.Range(4, 6) : 6;
+    }
+
     // Taktik ekranı: diziliş tüm sahaya yayılır
     public static Vector2 Board(int i) =>
         new Vector2(Mathf.Lerp(0.09f, 0.86f, Mathf.InverseLerp(Spots[0].x, Spots[6].x, Spots[i].x)), Spots[i].y);

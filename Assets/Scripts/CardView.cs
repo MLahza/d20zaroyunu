@@ -12,9 +12,13 @@ public class CardView : MonoBehaviour
     public Text typeText;
     public Text descText;
     public Text powerText;
+    public Text costText;       // sol üst köşedeki moral bedeli
+    public Image costBadge;
 
     static readonly Color BorderPositive = new Color(0.85f, 0.7f, 0.2f, 1f);
     static readonly Color BorderNegative = new Color(0.75f, 0.2f, 0.2f, 1f);
+    static readonly Color CostColor = new Color(0.12f, 0.45f, 0.85f, 1f);
+    static readonly Color CostLocked = new Color(0.8f, 0.2f, 0.2f, 1f);
     static readonly Color BorderBack = new Color(0.85f, 0.85f, 0.9f, 1f);
 
     public void Show(CardData card)
@@ -31,6 +35,9 @@ public class CardView : MonoBehaviour
         nameText.text = card.isSetPiece ? "DURAN TOP" : TypeLabel(card.cardType);
         typeText.text = card.cardName;
         descText.text = card.description;
+        costBadge.gameObject.SetActive(!card.isNegative);
+        costBadge.color = CostColor;
+        costText.text = card.moraleCost.ToString();
         powerText.text = card.isNegative ? EffectLabel(card.negativeEffect) : $"GÜÇ {card.powerValue}";
         powerText.color = card.isNegative ? new Color(1f, 0.45f, 0.4f, 1f) : new Color(1f, 0.85f, 0.3f, 1f);
     }
@@ -46,7 +53,7 @@ public class CardView : MonoBehaviour
     {
         if (scaledTexts == null || scaledTexts.Length == 0)
         {
-            scaledTexts = new[] { nameText, typeText, descText, powerText };
+            scaledTexts = new[] { nameText, typeText, descText, powerText, costText };
             baseMax = new int[scaledTexts.Length];
             baseMin = new int[scaledTexts.Length];
             for (int i = 0; i < scaledTexts.Length; i++)
@@ -72,11 +79,22 @@ public class CardView : MonoBehaviour
     // Elde kart topun o anki durumuna uymuyorsa gri ve "UYUMSUZ" görünür (yine de oynanabilir, ama zar ona gelirse atak biter).
     public void SetPlayable(bool playable)
     {
-        if (playable) return;
+        if (!playable) Dim("UYUMSUZ");
+    }
+
+    // Takımın morali karta yetmiyor: kart oynanamaz
+    public void SetLocked()
+    {
+        Dim("MORAL YETMİYOR");
+        costBadge.color = CostLocked;
+    }
+
+    void Dim(string reason)
+    {
         border.color = BorderUnplayable;
         art.color = new Color(0.55f, 0.55f, 0.55f, 1f);
         if (ribbon != null) ribbon.color = new Color(0.35f, 0.35f, 0.38f, 0.92f);
-        powerText.text = "UYUMSUZ";
+        powerText.text = reason;
         powerText.color = new Color(0.75f, 0.75f, 0.78f, 1f);
     }
 

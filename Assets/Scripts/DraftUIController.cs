@@ -18,6 +18,7 @@ public class DraftUIController : MonoBehaviour
     public Text resultText;
     public Text warningText;
     public RectTransform deckPile;      // kart dağıtma efektinin başladığı nokta
+    public HalfTimeFlow halfTime;       // devre arası: soyunma odası
     public SlotRowAnimator slotRow;     // slotların bulunduğu overlay ve hareketi
     public Text overlayTitle;
     public Button randomButton;
@@ -34,6 +35,7 @@ public class DraftUIController : MonoBehaviour
     bool matchOver;
     List<CardData> deck;
     Coroutine flowRoutine;
+    readonly bool[] opponentLocked = new bool[5];   // rakibin elinde morali yetmeyen kartlar
     int rolledSlot = -1;   // zarın geldiği slot
     bool rolledSuccess;
     Phase phase = Phase.Placing;
@@ -64,6 +66,7 @@ public class DraftUIController : MonoBehaviour
         }
         deck = CardLibrary.CreateDeck();
         CardDragDrop.PlayableCheck = c => ZoneRules.Fits(c, manager.State);   // elde uyumsuz kartları gri göster
+        CardDragDrop.LockCheck = manager.IsLocked;
 
         manager.OnDiceRolled += HandleDiceRolled;
         manager.OnPossessionChanged += p => message += p == Possession.Opponent ? "\nTop rakibe geçti!" : "\nTop sana geçti!";
@@ -139,7 +142,7 @@ public class DraftUIController : MonoBehaviour
             if (s != null && s.manager == null) s.manager = manager;
 
         if (dice == null || possessionText == null || resultText == null) return false;
-        if (slotRow == null || randomButton == null || diceGroup == null || throwZone == null) return false;
+        if (slotRow == null || halfTime == null || randomButton == null || diceGroup == null || throwZone == null) return false;
         foreach (var s in slotUIs) if (s == null) return false;
         foreach (var c in handCards) if (c == null) return false;
         foreach (var o in opponentCards) if (o == null) return false;
@@ -164,7 +167,7 @@ public class DraftUIController : MonoBehaviour
     void Update()
     {
         bool playerTurn = manager.CurrentPossession == Possession.Player;
-        bool filled = manager.AllSlotsFilled;
+        bool filled = manager.AllPlayablePlaced;
 
         bool canThrow = phase == Phase.Rolling && playerTurn;
         dice.SetLocked(!canThrow);
@@ -191,7 +194,7 @@ public class DraftUIController : MonoBehaviour
         bool canPlace = false;
         if (phase == Phase.Placing && playerTurn && !CardDragDrop.DragLocked && !filled)
             foreach (var c in handCards)
-                if (c.Data != null && c.CurrentSlot == null) { canPlace = true; break; }
+                if (c.Data != null && c.CurrentSlot == null && !c.Locked) { canPlace = true; break; }
         randomButton.interactable = canPlace;
         randomButton.gameObject.SetActive(phase == Phase.Placing && playerTurn && flowRoutine == null && !canConfirm);
         confirmButton.gameObject.SetActive(canConfirm);
@@ -201,7 +204,7 @@ public class DraftUIController : MonoBehaviour
     void ConfirmPlacement()
     {
         if (phase != Phase.Placing || manager.CurrentPossession != Possession.Player) return;
-        if (!manager.AllSlotsFilled || flowRoutine != null || CardDragDrop.DragLocked) return;
+        if (!manager.AllPlayablePlaced || flowRoutine != null || CardDragDrop.DragLocked) return;
         flowRoutine = StartCoroutine(ToRolling(false));
     }
 
@@ -261,7 +264,7 @@ public class DraftUIController : MonoBehaviour
         var empty = new List<SlotUI>();
         foreach (var s in slotUIs) if (s.Occupant == null) empty.Add(s);
         var cards = new List<CardDragDrop>();
-        foreach (var c in handCards) if (c.Data != null && c.CurrentSlot == null) cards.Add(c);
+        foreach (var c in handCards) if (c.Data != null && c.CurrentSlot == null && !c.Locked) cards.Add(c);
 
         for (int i = empty.Count - 1; i > 0; i--)
         {
@@ -296,11 +299,23 @@ public class DraftUIController : MonoBehaviour
         dice.transform.localScale = Vector3.one;
     }
 
+    // Slot sırası elin yerine iner: morali yetmeyen kartlar altında kalmasın
+    void HideLockedCards()
+    {
+        if (manager.CurrentPossession == Possession.Player)
+        {
+            foreach (var c in handCards) if (c.Locked) c.Hide();
+        }
+        else
+            for (int i = 0; i < opponentCards.Length; i++) if (opponentLocked[i]) opponentCards[i].Hide();
+    }
+
     // Kartlar dizildi: sıra sahibinin el konumuna iner, zar belirir. auto = rakip zarı kendisi atar.
     IEnumerator ToRolling(bool auto)
     {
         CardDragDrop.DragLocked = true;
         yield return new WaitForSeconds(FilledPause);
+        HideLockedCards();
         yield return slotRow.ToHand(manager.CurrentPossession);
         phase = Phase.Rolling;
         yield return PopDice();
@@ -455,11 +470,12 @@ public class DraftUIController : MonoBehaviour
         flowRoutine = null;
     }
 
-    // Devre arası: skor mesajı, X ile kapatılınca ikinci yarı rakibin santrasıyla başlar.
+    // Devre arası: skor mesajı, X ile kapatılınca soyunma odası açılır; oradan çıkınca ikinci yarı rakibin santrasıyla başlar.
     IEnumerator HalfTime()
     {
         int a = manager.ScorePlayer, b = manager.ScoreOpponent;
         yield return ShowBanner($"<color=#FFD84D>İLK YARI SONA ERDİ</color>\nSEN {a} - {b} RAKİP\n<size=24>İkinci yarıyı rakip santrayla başlatır</size>", BannerHold * 2f);
+        yield return halfTime.Run();
         manager.StartSecondHalf();
         manager.ClockRunning = true;
     }
@@ -497,6 +513,7 @@ public class DraftUIController : MonoBehaviour
         for (int i = 0; i < hand.Count; i++)
         {
             var c = hand[i];
+            if (manager.IsLocked(c)) continue;   // moral yetmiyor: elde kalır
             bool good = ZoneRules.Fits(c, state);
             foreach (int s in good ? bestSlots : worstSlots)
                 if (free.Contains(s)) { free.Remove(s); plan.Add((i, c, s)); break; }
@@ -542,8 +559,10 @@ public class DraftUIController : MonoBehaviour
             else handCards[i].ShowBack();
 
             opponentCards[i].ResetToHome();
+            opponentLocked[i] = !playerTurn && i < dealt.Count && manager.IsLocked(dealt[i]);
             if (playerTurn) opponentCards[i].ShowBack();
             else opponentCards[i].ShowFace(i < dealt.Count ? dealt[i] : null);
+            if (opponentLocked[i]) opponentCards[i].view.SetLocked();
         }
 
         CardDragDrop.DragLocked = !playerTurn;

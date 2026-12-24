@@ -11,9 +11,9 @@ public static class PreMatchBuilder
     const string TeamFolder = "Assets/Data/Teams";
     static readonly Color Background = new Color(0.04f, 0.10f, 0.08f, 1f);
     static readonly Color Box = new Color(0.09f, 0.17f, 0.14f, 1f);
-    static readonly Color RowColor = new Color(0.13f, 0.23f, 0.19f, 1f);
-    static readonly Color Gold = new Color(1f, 0.85f, 0.35f, 1f);
-    static readonly Color Green = new Color(0.3f, 0.85f, 0.4f, 1f);
+    internal static readonly Color RowColor = new Color(0.13f, 0.23f, 0.19f, 1f);
+    internal static readonly Color Gold = new Color(1f, 0.85f, 0.35f, 1f);
+    internal static readonly Color Green = new Color(0.3f, 0.85f, 0.4f, 1f);
     static UIArt art;
 
     public static PreMatchFlow Build(Transform canvas, UIArt uiArt)
@@ -30,6 +30,11 @@ public static class PreMatchBuilder
         flow.teamSelect = BuildTeamSelect(root, teams);
         flow.tactics = BuildTactics(root);
         flow.tactics.gameObject.SetActive(false);
+
+        var halfTime = root.gameObject.AddComponent<HalfTimeFlow>();
+        halfTime.tactics = flow.tactics;
+        halfTime.lockerRoom = LockerRoomBuilder.Build(root, art);
+        halfTime.lockerRoom.gameObject.SetActive(false);
         return flow;
     }
 
@@ -91,6 +96,7 @@ public static class PreMatchBuilder
         ui.teamBars = BuildBars(screen, new Vector2(0.11f, 0.05f), new Vector2(0.36f, 0.19f), 22);
         ui.backButton = TextButton(screen, "BackButton", "GERİ", new Vector2(0.63f, 0.03f), new Vector2(0.75f, 0.11f), new Color(0.65f, 0.70f, 0.68f, 1f));
         ui.startButton = TextButton(screen, "StartButton", "MAÇA BAŞLA", new Vector2(0.77f, 0.03f), new Vector2(0.97f, 0.11f), Green);
+        ui.startText = ui.startButton.GetComponentInChildren<Text>();
 
         // Sürüklenen oyuncu: her şeyin üstünde
         var ghostRt = Dot(screen, "DragGhost", Vector2.zero, 84f);
@@ -176,7 +182,7 @@ public static class PreMatchBuilder
         return bar;
     }
 
-    static RectTransform Dot(Transform parent, string name, Vector2 anchor, float size)
+    internal static RectTransform Dot(Transform parent, string name, Vector2 anchor, float size)
     {
         var rt = Part(parent, name, anchor, anchor, Color.white);
         rt.sizeDelta = new Vector2(size, size);
@@ -184,7 +190,7 @@ public static class PreMatchBuilder
         return rt;
     }
 
-    static Button TextButton(Transform parent, string name, string text, Vector2 min, Vector2 max, Color color)
+    internal static Button TextButton(Transform parent, string name, string text, Vector2 min, Vector2 max, Color color)
     {
         var rt = Rounded(Panel(parent, name, min, max, color));
         var button = rt.gameObject.AddComponent<Button>();
@@ -196,13 +202,13 @@ public static class PreMatchBuilder
         return button;
     }
 
-    static RectTransform Rounded(RectTransform rt)
+    internal static RectTransform Rounded(RectTransform rt)
     {
         SetSprite(rt.GetComponent<Image>(), art.slotFill);
         return rt;
     }
 
-    static Text Bold(Text t)
+    internal static Text Bold(Text t)
     {
         t.fontStyle = FontStyle.Bold;
         return t;

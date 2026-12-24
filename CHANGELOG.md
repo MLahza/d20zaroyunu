@@ -1,5 +1,53 @@
 # CHANGELOG
 
+## 2026-12-24 — Oyuncu Formu Kaldırıldı
+
+### Güncellendi
+- Oyuncuya özel form (eski oyuncu morali) tamamen kaldırıldı: gol ihtimaline, riskli kart sayısına ve sonuç mesajlarına etkisi yok. `FormRowUI.cs` silindi.
+- Soyunma odası: birebir konuşma ve oyuncu listesi kalktı, hak 3 → 2 (takım konuşması ve taktik tahtası). Konuşma kartları tüm genişliğe yayıldı.
+- Takım konuşmasında 18-20 sadece etkiyi iki katına çıkarır, 1-4 sadece faydayı siler.
+
+### Not
+- **Tools > Setup Full Game Scene** yeniden çalıştırılmalı, ardından Ctrl+S. Oyun içinde test edilmedi.
+
+## 2026-12-24 — Takım Morali (Mana) ve 5 Saha Bloğu
+
+### Eklendi
+- **Takım morali** (`MoraleRules.cs`): Topun bölgesine bağlıdır, iki takımın toplamı hep 10'dur. Hücum eden takım için Kale 1, Defans 3, Orta saha 5, Hücum sahası 7, Forvet sahası 9; savunan takım kalanını alır.
+- **Moral bedeli** (`CardData.moraleCost`, `CardLibrary`): Her kartın 1-9 arası bedeli var, sol üst köşesinde yazar. Moral yetmiyorsa kart kilitlidir, slota konamaz; onun yerine bir slot boş kalır ve zar oraya gelirse hamle başarısız olur. Rakip için de geçerli.
+- **Moral göstergesi** (`MoraleBarUI.cs`): Skor tabelasının iki yanında, 9 noktalı.
+- Sahada 5 eşit blok: soluk ayırma çizgileri, topun olduğu blok hafif parlak.
+
+### Güncellendi
+- Bölge adları: Kale, Defans, Orta saha, Hücum sahası, Forvet sahası.
+- Uzun Top artık kaleden, Dikine Pas defanstan, Ara Pası orta sahadan oynanamaz (moral yetmez).
+- ONAYLA, kilitli olmayan bütün kartlar yerleşince çıkar.
+- Önceki oyuncu moralinin adı **form** oldu (`FormRowUI.cs`, `MatchTeam.cs`); etkileri aynı.
+
+### Not
+- **Tools > Setup Full Game Scene** yeniden çalıştırılmalı, ardından Ctrl+S. Oyun içinde test edilmedi.
+
+## 2026-12-24 — Soyunma Odası ve Moral
+
+### Eklendi
+- **Soyunma odası** (`HalfTimeFlow.cs`, `LockerRoomUI.cs`, `LockerRoomBuilder.cs`): Devre arasında açılır. 3 hak vardır; takım konuşması (bir kez), oyuncuyla birebir konuşma ve diziliş değişikliği birer hak harcar.
+- **Takım konuşması** (`TeamTalk.cs`, `TalkCardUI.cs`, `LockerDice.cs`): Etkisi ikinci yarı boyunca sürer, gücünü d20 belirler (1-4 ters teper, 5-9 yarım, 10-17 tam, 18-20 iki kat).
+  - Ateşle: gol ihtimali +%8, bedeli eline daha çok riskli kart gelmesi.
+  - Sakinleştir: paslar %35 ihtimalle baskıyı artırmaz, bedeli gol ihtimali -%3.
+  - Taktik ver: kombo kartları iki kat sık gelir, bedeli rakibin gol ihtimali +%3.
+  - Zar bonusu: takımın ilgili özelliği (güç, savunma, taktik) 50'nin üstündeki her 5 puan için +1. Skora uyan konuşma +2 (gerideyken Ateşle, öndeyken Sakinleştir, berabereyken Taktik ver).
+- **Moral** (`MatchTeam.cs`, `MoraleRowUI.cs`): Her oyuncu Kötü, Normal ya da İyi. Gol atan, kombo yapan ve kurtarış yapan kaleci yükselir; olumsuz kart oynayan ve gol yiyen kaleci düşer. Şutu çekenin morali gol ihtimalini ±%5, takımın toplam morali riskli kart sayısını etkiler. İki takımda da işler.
+- `Formation.PlayerAt`: Kartı oynayan oyuncu, topun olduğu bölge ve kulvara göre bulunur. Gol mesajında golü atan yazar.
+- Placeholder görsel: `locker_room` (`Assets/Art/Placeholders`).
+
+### Güncellendi
+- `MatchTurnManager`, `HandDealer`, `ShotRules`: Moral ve konuşma etkilerini `MatchTeam`'den okur. Baskı uyarısı sadece baskı artınca yazar.
+- `TacticsUI`: Mevcut dizilişle açılabilir. `PreMatchFlow`: maç başlayınca taktik ekranını devre arasına bırakır.
+
+### Not
+- **Tools > Setup Full Game Scene** yeniden çalıştırılmalı, ardından Ctrl+S. Oyun içinde test edilmedi.
+- Rakip takım devre arasında konuşma yapmaz.
+
 ## 2026-12-15 — Daha Hızlı Oyun Akışı
 
 ### Güncellendi

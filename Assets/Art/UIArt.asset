@@ -20,3 +20,4 @@ MonoBehaviour:
   boardCenter: {fileID: 21300000, guid: d3f4e658816ffdb45b102fc2d88e856c, type: 3}
   playerDot: {fileID: 21300000, guid: 2304e28a5a6548a49fe0fbd2edefaff4, type: 3}
   tacticsPitch: {fileID: 21300000, guid: c0dd4c2e373a42febeaccbf0dfc11907, type: 3}
+  lockerRoom: {fileID: 21300000, guid: 08bc328543844b7fa455128f992cffca, type: 3}
